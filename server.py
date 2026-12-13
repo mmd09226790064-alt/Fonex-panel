@@ -1,3 +1,5 @@
+import asyncio
+import inspect
 import json
 import os
 import re
@@ -25,13 +27,39 @@ if os.path.isdir(VENDOR_DIR) and VENDOR_DIR not in sys.path:
 from splusthon import SoroushClient
 from splusthon.sessions import StringSession
 
-API_VERSION = "fonex-1.4"
+API_VERSION = "fonex-1.5-async"
 
 state_lock = threading.Lock()
 pending_logins = {}   # phone -> {"client": SoroushClient, "phone_code_hash": str, "created_at": float}
 active_clients = {}   # phone -> SoroushClient
 card_threads = {}     # card_id -> {"stop": threading.Event, "thread": threading.Thread}
 runs_store = []       # list of run dicts
+
+# یک event loop دائمی در ترد پس‌زمینه برای تمام عملیات async کتابخانه splusthon
+_bg_loop = asyncio.new_event_loop()
+
+
+def _start_bg_loop(loop):
+    asyncio.set_event_loop(loop)
+    loop.run_forever()
+
+
+_bg_thread = threading.Thread(target=_start_bg_loop, args=(_bg_loop,), daemon=True)
+_bg_thread.start()
+
+
+def run_coro(coro, timeout=60):
+    if inspect.iscoroutine(coro):
+        fut = asyncio.run_coroutine_threadsafe(coro, _bg_loop)
+        return fut.result(timeout=timeout)
+    return coro
+
+
+def call_maybe_async(fn, *args, timeout=60, **kwargs):
+    res = fn(*args, **kwargs)
+    if inspect.isawaitable(res):
+        return run_coro(res, timeout=timeout)
+    return res
 
 
 def now_ts():
@@ -56,10 +84,6 @@ def save_json(path, data):
 
 
 def normalize_phone(raw_phone, cc=None):
-    """
-    فقط رقم‌ها را نگه می‌دارد تا هر کد کشوری که خودتان وارد می‌کنید دست‌نخورده بماند.
-    اگر cc داده شده باشد و شماره با آن شروع نشده باشد، فقط در صورت درخواست صریح اعمال می‌شود.
-    """
     digits = re.sub(r"\D", "", str(raw_phone or "").strip())
     if digits.startswith("00"):
         digits = digits[2:]
@@ -85,11 +109,16 @@ def add_activity(text):
         save_json(ACTIVITY_FILE, logs)
 
 
+def _connect_client(client):
+    if hasattr(client, "connect"):
+        call_maybe_async(client.connect)
+
+
 def _call_send_code(client, phone_digits):
     last_err = None
     for candidate in ("+" + phone_digits, phone_digits):
         try:
-            return client.send_code_request(candidate)
+            return call_maybe_async(client.send_code_request, candidate)
         except TypeError as e:
             last_err = e
             continue
@@ -106,13 +135,13 @@ def _call_sign_in(client, phone_digits, code, phone_code_hash):
     for candidate in ("+" + phone_digits, phone_digits):
         try:
             if phone_code_hash:
-                return client.sign_in(candidate, code, phone_code_hash=phone_code_hash)
-            return client.sign_in(candidate, code)
+                return call_maybe_async(client.sign_in, candidate, code, phone_code_hash=phone_code_hash)
+            return call_maybe_async(client.sign_in, candidate, code)
         except TypeError:
             try:
                 if phone_code_hash:
-                    return client.sign_in(phone=candidate, code=code, phone_code_hash=phone_code_hash)
-                return client.sign_in(phone=candidate, code=code)
+                    return call_maybe_async(client.sign_in, phone=candidate, code=code, phone_code_hash=phone_code_hash)
+                return call_maybe_async(client.sign_in, phone=candidate, code=code)
             except Exception as e2:
                 last_err = e2
                 continue
@@ -122,6 +151,16 @@ def _call_sign_in(client, phone_digits, code, phone_code_hash):
                 continue
             raise
     raise last_err
+
+
+def _extract_session_string(client):
+    sess = getattr(client, "session", None)
+    if sess is not None and hasattr(sess, "save"):
+        saved = call_maybe_async(sess.save)
+        return str(saved or "")
+    if hasattr(client, "export_session_string"):
+        return str(call_maybe_async(client.export_session_string) or "")
+    return ""
 
 
 def get_client(phone_clean):
@@ -134,7 +173,7 @@ def get_client(phone_clean):
     if not acc or not acc.get("session"):
         raise RuntimeError("حساب متصل نیست.")
     client = SoroushClient(StringSession(acc["session"]))
-    client.connect()
+    _connect_client(client)
     with state_lock:
         active_clients[phone_clean] = client
     return client
@@ -176,8 +215,8 @@ def serialize_dialog(dlg):
 
 
 def resolve_entity_from_dialogs(client, peer_id):
-    dialogs = client.get_dialogs(limit=200)
-    for d in dialogs:
+    dialogs = call_maybe_async(client.get_dialogs, limit=200)
+    for d in dialogs or []:
         did = getattr(d, "id", None)
         ent = getattr(d, "entity", None)
         eid = getattr(ent, "id", None)
@@ -186,7 +225,7 @@ def resolve_entity_from_dialogs(client, peer_id):
     s = str(peer_id).strip()
     if s.lstrip("-").isdigit():
         return int(s)
-    return client.get_entity(s)
+    return call_maybe_async(client.get_entity, s)
 
 
 def get_cards_data():
@@ -250,7 +289,7 @@ def card_worker(card_id):
                     dst_raw = card.get("dest_id") or src_chat
                     src_ent = resolve_entity_from_dialogs(client, src_chat)
                     dst_ent = resolve_entity_from_dialogs(client, dst_raw)
-                    client.forward_messages(dst_ent, [msg_id], from_peer=src_ent)
+                    call_maybe_async(client.forward_messages, dst_ent, [msg_id], from_peer=src_ent)
 
                     def _ok_fwd(c):
                         c["total"] = int(c.get("total") or 0) + 1
@@ -265,7 +304,7 @@ def card_worker(card_id):
                     if not dst_raw or not txt:
                         raise ValueError("مقصد یا متن پیام خالی است.")
                     dst_ent = resolve_entity_from_dialogs(client, dst_raw)
-                    client.send_message(dst_ent, txt)
+                    call_maybe_async(client.send_message, dst_ent, txt)
 
                     def _ok_snd(c):
                         c["total"] = int(c.get("total") or 0) + 1
@@ -275,7 +314,7 @@ def card_worker(card_id):
                     add_activity(f"✉ ارسال پیام — کارت «{card.get('name') or card_id}» ({card.get('dest_title') or dst_raw})")
 
                 elif ctype == "keeper":
-                    client.get_me()
+                    call_maybe_async(client.get_me)
                     interval = 30.0
                     update_card_state(card_id, lambda c: c.update({"last_ts": now_ts()}))
 
@@ -285,11 +324,11 @@ def card_worker(card_id):
                     interval = 5.0
                     if dst_raw and reply_txt:
                         dst_ent = resolve_entity_from_dialogs(client, dst_raw)
-                        msgs = client.get_messages(dst_ent, limit=1)
+                        msgs = call_maybe_async(client.get_messages, dst_ent, limit=1)
                         last_m = msgs[0] if isinstance(msgs, list) and msgs else (msgs if not isinstance(msgs, list) else None)
                         last_id = getattr(last_m, "id", None)
                         if last_id and last_id != card.get("_last_replied_id"):
-                            client.send_message(dst_ent, reply_txt)
+                            call_maybe_async(client.send_message, dst_ent, reply_txt)
                             update_card_state(card_id, lambda c: c.update({
                                 "_last_replied_id": last_id,
                                 "total": int(c.get("total") or 0) + 1,
@@ -336,7 +375,7 @@ def hydrate_on_boot():
         if isinstance(acc, dict) and acc.get("session"):
             try:
                 c = SoroushClient(StringSession(acc["session"]))
-                c.connect()
+                _connect_client(c)
                 with state_lock:
                     active_clients[normalize_phone(ph)] = c
             except Exception:
@@ -445,8 +484,8 @@ class FonexServerHandler(BaseHTTPRequestHandler):
                 return
             try:
                 client = get_client(ph)
-                raw_dlgs = client.get_dialogs(limit=200)
-                dlgs = [serialize_dialog(d) for d in raw_dlgs]
+                raw_dlgs = call_maybe_async(client.get_dialogs, limit=200)
+                dlgs = [serialize_dialog(d) for d in (raw_dlgs or [])]
                 self._json(200, {"ok": True, "dialogs": dlgs})
             except Exception as e:
                 self._json(500, {"ok": False, "error": str(e)})
@@ -477,7 +516,6 @@ class FonexServerHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/api/request_code", "api/request_code"):
-            # ignore_cc=True به صورت پیش‌فرض تا هر شماره‌ای با کد کشور خودتان دقیقاً همان‌طور که زدید برود
             cc = data.get("cc") if data.get("force_cc") else None
             ph = normalize_phone(data.get("phone", ""), cc=cc)
             if not ph or len(ph) < 7:
@@ -485,7 +523,7 @@ class FonexServerHandler(BaseHTTPRequestHandler):
                 return
             try:
                 client = SoroushClient(StringSession(""))
-                client.connect()
+                _connect_client(client)
                 sent = _call_send_code(client, ph)
                 code_hash = getattr(sent, "phone_code_hash", "") or ""
                 with state_lock:
@@ -513,8 +551,8 @@ class FonexServerHandler(BaseHTTPRequestHandler):
             try:
                 client = pend["client"]
                 _call_sign_in(client, ph, code, pend["phone_code_hash"])
-                me = client.get_me()
-                sess_str = client.session.save()
+                me = call_maybe_async(client.get_me)
+                sess_str = _extract_session_string(client)
                 full_name = " ".join(filter(None, [getattr(me, "first_name", ""), getattr(me, "last_name", "")])).strip() or getattr(me, "username", "") or ph
 
                 sessions = load_json(SESSIONS_FILE, {})
@@ -554,134 +592,3 @@ class FonexServerHandler(BaseHTTPRequestHandler):
             chat_id = data.get("chat_id")
             try:
                 client = get_client(ph)
-                ent = resolve_entity_from_dialogs(client, chat_id)
-                msgs = client.get_messages(ent, limit=25)
-                if not isinstance(msgs, list):
-                    msgs = [msgs] if msgs else []
-                out_msgs = []
-                for m in msgs:
-                    dt_val = getattr(m, "date", None)
-                    dt_str = dt_val.strftime("%Y-%m-%d %H:%M:%S") if hasattr(dt_val, "strftime") else str(dt_val or "")
-                    out_msgs.append({
-                        "id": getattr(m, "id", ""),
-                        "text": getattr(m, "message", None) or getattr(m, "text", None) or "[رسانه]",
-                        "date": dt_str,
-                        "out": bool(getattr(m, "out", False)),
-                    })
-                clean_id = str(chat_id).lstrip("-")
-                if clean_id.startswith("100"):
-                    clean_id = clean_id[3:]
-                self._json(200, {"ok": True, "messages": out_msgs, "link_base": f"https://splus.ir/c/{clean_id}/"})
-            except Exception as e:
-                self._json(500, {"ok": False, "error": str(e)})
-            return
-
-        if path in ("/api/resolve_link", "api/resolve_link"):
-            ph = normalize_phone(data.get("phone", ""))
-            link = str(data.get("link") or "").strip()
-            src_chat, msg_id = parse_splus_link(link)
-            if not src_chat or not msg_id:
-                self._json(400, {"ok": False, "error": "لینک پیام نامعتبر است."})
-                return
-            try:
-                client = get_client(ph)
-                ent = resolve_entity_from_dialogs(client, src_chat)
-                msgs = client.get_messages(ent, ids=msg_id)
-                m = msgs[0] if isinstance(msgs, list) and msgs else (msgs if not isinstance(msgs, list) else None)
-                if not m:
-                    self._json(404, {"ok": False, "error": "پیام پیدا نشد."})
-                    return
-                self._json(200, {
-                    "ok": True,
-                    "msg": {
-                        "id": msg_id,
-                        "text": getattr(m, "message", None) or getattr(m, "text", None) or "",
-                        "media": "رسانه" if getattr(m, "media", None) else "",
-                    },
-                })
-            except Exception as e:
-                self._json(500, {"ok": False, "error": str(e)})
-            return
-
-        if path in ("/api/card_save", "api/card_save"):
-            cid = str(data.get("id") or "").strip()
-            if not cid or cid.startswith("tmp"):
-                cid = "c_" + uuid.uuid4().hex[:8]
-            ph = normalize_phone(data.get("phone", ""))
-            src_link = str(data.get("src_link") or "").strip()
-            src_chat, msg_id = parse_splus_link(src_link)
-
-            with state_lock:
-                cards = get_cards_data()
-                existing = next((c for c in cards if c.get("id") == cid), None)
-                card_obj = {
-                    "id": cid,
-                    "name": str(data.get("name") or "").strip(),
-                    "type": str(data.get("type") or "forward"),
-                    "phone": ph,
-                    "src_link": src_link,
-                    "msg_id": msg_id,
-                    "dest_id": data.get("dest_id") if data.get("dest_id") is not None else src_chat,
-                    "dest_title": str(data.get("dest_title") or ""),
-                    "rate": float(data.get("rate") or 0.33),
-                    "text": str(data.get("text") or ""),
-                    "reply": str(data.get("reply") or ""),
-                    "running": bool(existing.get("running")) if existing else False,
-                    "total": int(existing.get("total") or 0) if existing else 0,
-                    "errors": int(existing.get("errors") or 0) if existing else 0,
-                    "last_ts": existing.get("last_ts") if existing else None,
-                    "created": existing.get("created") if existing else now_ts(),
-                }
-                cards = [c for c in cards if c.get("id") != cid]
-                cards.append(card_obj)
-                save_cards_data(cards)
-
-            self._json(200, {"ok": True, "card": card_obj})
-            return
-
-        if path in ("/api/card_start", "api/card_start"):
-            cid = str(data.get("id") or "").strip()
-            cards = get_cards_data()
-            if not any(c.get("id") == cid for c in cards):
-                self._json(404, {"ok": False, "error": "کارت یافت نشد."})
-                return
-            start_card_worker(cid)
-            updated = next((c for c in get_cards_data() if c.get("id") == cid), {})
-            self._json(200, {"ok": True, "card": updated})
-            return
-
-        if path in ("/api/card_stop", "api/card_stop"):
-            cid = str(data.get("id") or "").strip()
-            stop_card_worker(cid)
-            updated = next((c for c in get_cards_data() if c.get("id") == cid), {})
-            self._json(200, {"ok": True, "card": updated})
-            return
-
-        if path in ("/api/card_delete", "api/card_delete"):
-            cid = str(data.get("id") or "").strip()
-            stop_card_worker(cid)
-            with state_lock:
-                cards = [c for c in get_cards_data() if c.get("id") != cid]
-                save_cards_data(cards)
-            self._json(200, {"ok": True})
-            return
-
-        self._json(404, {"ok": False, "error": "Endpoint not found"})
-
-
-def main():
-    hydrate_on_boot()
-    host = "0.0.0.0"
-    port = int(os.environ.get("PORT", "3000"))
-    srv = ThreadingHTTPServer((host, port), FonexServerHandler)
-    print(f"FonexServer listening on http://{host}:{port} (DATA_DIR={DATA_DIR})", flush=True)
-    try:
-        srv.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        srv.server_close()
-
-
-if __name__ == "__main__":
-    main()
