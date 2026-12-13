@@ -27,15 +27,14 @@ if os.path.isdir(VENDOR_DIR) and VENDOR_DIR not in sys.path:
 from splusthon import SoroushClient
 from splusthon.sessions import StringSession
 
-API_VERSION = "fonex-1.5-async"
+API_VERSION = "fonex-1.5.1-async"
 
 state_lock = threading.Lock()
-pending_logins = {}   # phone -> {"client": SoroushClient, "phone_code_hash": str, "created_at": float}
-active_clients = {}   # phone -> SoroushClient
-card_threads = {}     # card_id -> {"stop": threading.Event, "thread": threading.Thread}
-runs_store = []       # list of run dicts
+pending_logins = {}
+active_clients = {}
+card_threads = {}
+runs_store = []
 
-# یک event loop دائمی در ترد پس‌زمینه برای تمام عملیات async کتابخانه splusthon
 _bg_loop = asyncio.new_event_loop()
 
 
@@ -592,3 +591,134 @@ class FonexServerHandler(BaseHTTPRequestHandler):
             chat_id = data.get("chat_id")
             try:
                 client = get_client(ph)
+                ent = resolve_entity_from_dialogs(client, chat_id)
+                msgs = call_maybe_async(client.get_messages, ent, limit=25)
+                if not isinstance(msgs, list):
+                    msgs = [msgs] if msgs else []
+                out_msgs = []
+                for m in msgs:
+                    dt_val = getattr(m, "date", None)
+                    dt_str = dt_val.strftime("%Y-%m-%d %H:%M:%S") if hasattr(dt_val, "strftime") else str(dt_val or "")
+                    out_msgs.append({
+                        "id": getattr(m, "id", ""),
+                        "text": getattr(m, "message", None) or getattr(m, "text", None) or "[رسانه]",
+                        "date": dt_str,
+                        "out": bool(getattr(m, "out", False)),
+                    })
+                clean_id = str(chat_id).lstrip("-")
+                if clean_id.startswith("100"):
+                    clean_id = clean_id[3:]
+                self._json(200, {"ok": True, "messages": out_msgs, "link_base": f"https://splus.ir/c/{clean_id}/"})
+            except Exception as e:
+                self._json(500, {"ok": False, "error": str(e)})
+            return
+
+        if path in ("/api/resolve_link", "api/resolve_link"):
+            ph = normalize_phone(data.get("phone", ""))
+            link = str(data.get("link") or "").strip()
+            src_chat, msg_id = parse_splus_link(link)
+            if not src_chat or not msg_id:
+                self._json(400, {"ok": False, "error": "لینک پیام نامعتبر است."})
+                return
+            try:
+                client = get_client(ph)
+                ent = resolve_entity_from_dialogs(client, src_chat)
+                msgs = call_maybe_async(client.get_messages, ent, ids=msg_id)
+                m = msgs[0] if isinstance(msgs, list) and msgs else (msgs if not isinstance(msgs, list) else None)
+                if not m:
+                    self._json(404, {"ok": False, "error": "پیام پیدا نشد."})
+                    return
+                self._json(200, {
+                    "ok": True,
+                    "msg": {
+                        "id": msg_id,
+                        "text": getattr(m, "message", None) or getattr(m, "text", None) or "",
+                        "media": "رسانه" if getattr(m, "media", None) else "",
+                    },
+                })
+            except Exception as e:
+                self._json(500, {"ok": False, "error": str(e)})
+            return
+
+        if path in ("/api/card_save", "api/card_save"):
+            cid = str(data.get("id") or "").strip()
+            if not cid or cid.startswith("tmp"):
+                cid = "c_" + uuid.uuid4().hex[:8]
+            ph = normalize_phone(data.get("phone", ""))
+            src_link = str(data.get("src_link") or "").strip()
+            src_chat, msg_id = parse_splus_link(src_link)
+
+            with state_lock:
+                cards = get_cards_data()
+                existing = next((c for c in cards if c.get("id") == cid), None)
+                card_obj = {
+                    "id": cid,
+                    "name": str(data.get("name") or "").strip(),
+                    "type": str(data.get("type") or "forward"),
+                    "phone": ph,
+                    "src_link": src_link,
+                    "msg_id": msg_id,
+                    "dest_id": data.get("dest_id") if data.get("dest_id") is not None else src_chat,
+                    "dest_title": str(data.get("dest_title") or ""),
+                    "rate": float(data.get("rate") or 0.33),
+                    "text": str(data.get("text") or ""),
+                    "reply": str(data.get("reply") or ""),
+                    "running": bool(existing.get("running")) if existing else False,
+                    "total": int(existing.get("total") or 0) if existing else 0,
+                    "errors": int(existing.get("errors") or 0) if existing else 0,
+                    "last_ts": existing.get("last_ts") if existing else None,
+                    "created": existing.get("created") if existing else now_ts(),
+                }
+                cards = [c for c in cards if c.get("id") != cid]
+                cards.append(card_obj)
+                save_cards_data(cards)
+
+            self._json(200, {"ok": True, "card": card_obj})
+            return
+
+        if path in ("/api/card_start", "api/card_start"):
+            cid = str(data.get("id") or "").strip()
+            cards = get_cards_data()
+            if not any(c.get("id") == cid for c in cards):
+                self._json(404, {"ok": False, "error": "کارت یافت نشد."})
+                return
+            start_card_worker(cid)
+            updated = next((c for c in get_cards_data() if c.get("id") == cid), {})
+            self._json(200, {"ok": True, "card": updated})
+            return
+
+        if path in ("/api/card_stop", "api/card_stop"):
+            cid = str(data.get("id") or "").strip()
+            stop_card_worker(cid)
+            updated = next((c for c in get_cards_data() if c.get("id") == cid), {})
+            self._json(200, {"ok": True, "card": updated})
+            return
+
+        if path in ("/api/card_delete", "api/card_delete"):
+            cid = str(data.get("id") or "").strip()
+            stop_card_worker(cid)
+            with state_lock:
+                cards = [c for c in get_cards_data() if c.get("id") != cid]
+                save_cards_data(cards)
+            self._json(200, {"ok": True})
+            return
+
+        self._json(404, {"ok": False, "error": "Endpoint not found"})
+
+
+def main():
+    hydrate_on_boot()
+    host = "0.0.0.0"
+    port = int(os.environ.get("PORT", "3000"))
+    srv = ThreadingHTTPServer((host, port), FonexServerHandler)
+    print(f"FonexServer listening on http://{host}:{port} (DATA_DIR={DATA_DIR})", flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
+
+
+if __name__ == "__main__":
+    main()
