@@ -27,13 +27,12 @@ if os.path.isdir(VENDOR_DIR) and VENDOR_DIR not in sys.path:
 from splusthon import SoroushClient
 from splusthon.sessions import StringSession
 
-API_VERSION = "fonex-1.5.1-async"
+API_VERSION = "fonex-2.0"
 
 state_lock = threading.Lock()
 pending_logins = {}
 active_clients = {}
 card_threads = {}
-runs_store = []
 
 _bg_loop = asyncio.new_event_loop()
 
@@ -82,30 +81,70 @@ def save_json(path, data):
     os.replace(tmp_path, path)
 
 
-def normalize_phone(raw_phone, cc=None):
+def normalize_phone(raw_phone):
     digits = re.sub(r"\D", "", str(raw_phone or "").strip())
     if digits.startswith("00"):
         digits = digits[2:]
-    if cc:
-        cc_digits = re.sub(r"\D", "", str(cc).strip())
-        if cc_digits and not digits.startswith(cc_digits):
-            if digits.startswith("0"):
-                digits = cc_digits + digits[1:]
-            else:
-                digits = cc_digits + digits
     return digits
 
 
-def add_activity(text):
+def add_activity(text, detail=""):
     ts = now_ts()
     clock = datetime.fromtimestamp(ts).strftime("%H:%M:%S")
-    full_text = f"{clock} {text}"
+    full_text = f"{clock} {text}" + (f" — {detail}" if detail else "")
     print(f"[ACTIVITY] {full_text}", flush=True)
     with state_lock:
         logs = load_json(ACTIVITY_FILE, [])
         logs.insert(0, {"id": uuid.uuid4().hex[:8], "t": ts, "text": full_text})
-        logs = logs[:300]
+        logs = logs[:350]
         save_json(ACTIVITY_FILE, logs)
+
+
+def get_account_label(phone):
+    ph = normalize_phone(phone)
+    sessions = load_json(SESSIONS_FILE, {})
+    acc = sessions.get(ph) or {}
+    nm = acc.get("name") or ph
+    return f"{nm} (+{ph})"
+
+
+def is_kicked_error(err):
+    msg = str(err or "").lower()
+    keywords = (
+        "auth_key_unregistered",
+        "session_revoked",
+        "session_expired",
+        "user_deactivated",
+        "unauthorized",
+        "not authorized",
+        "unregistered",
+        "logged out",
+        "revoked",
+        "sessionexpired",
+        "authkey",
+    )
+    return any(k in msg for k in keywords)
+
+
+def mark_account_kicked(phone, reason=""):
+    ph = normalize_phone(phone)
+    sessions = load_json(SESSIONS_FILE, {})
+    acc = sessions.get(ph)
+    if acc:
+        if not acc.get("kicked"):
+            acc["kicked"] = True
+            acc["kicked_at"] = now_ts()
+            sessions[ph] = acc
+            save_json(SESSIONS_FILE, sessions)
+            lbl = f"{acc.get('name') or ph} (+{ph})"
+            add_activity(f"🚫 از اکانت اخراج شد — {lbl}", reason or "نشست حساب در سروش پلاس لغو یا منقضی شد")
+    with state_lock:
+        active_clients.pop(ph, None)
+    # متوقف کردن کارت‌های این حساب
+    cards = get_cards_data()
+    for c in cards:
+        if normalize_phone(c.get("phone")) == ph and c.get("running"):
+            stop_card_worker(c["id"])
 
 
 def _connect_client(client):
@@ -164,25 +203,53 @@ def _extract_session_string(client):
 
 def get_client(phone_clean):
     phone_clean = normalize_phone(phone_clean)
-    with state_lock:
-        if phone_clean in active_clients:
-            return active_clients[phone_clean]
     sessions = load_json(SESSIONS_FILE, {})
     acc = sessions.get(phone_clean)
     if not acc or not acc.get("session"):
         raise RuntimeError("حساب متصل نیست.")
-    client = SoroushClient(StringSession(acc["session"]))
-    _connect_client(client)
+    if acc.get("kicked"):
+        raise RuntimeError("این حساب از سروش پلاس اخراج شده است.")
     with state_lock:
-        active_clients[phone_clean] = client
-    return client
+        if phone_clean in active_clients:
+            return active_clients[phone_clean]
+    try:
+        client = SoroushClient(StringSession(acc["session"]))
+        _connect_client(client)
+        # بررسی زنده بودن نشست
+        me = call_maybe_async(client.get_me)
+        if not me:
+            mark_account_kicked(phone_clean, "عدم دریافت اطلاعات حساب")
+            raise RuntimeError("از اکانت اخراج شد.")
+        with state_lock:
+            active_clients[phone_clean] = client
+        return client
+    except Exception as e:
+        if is_kicked_error(e):
+            mark_account_kicked(phone_clean, str(e))
+            raise RuntimeError("از اکانت اخراج شد.")
+        raise
 
 
 def parse_splus_link(link):
-    m = re.search(r"splus\.ir/c/(\d+)/(\d+)", str(link or ""))
-    if not m:
-        return None, None
-    return int(m.group(1)), int(m.group(2))
+    s = str(link or "").strip()
+    m = re.search(r"splus\.ir/(?:c/)?(-?\d+)/(\d+)", s)
+    if m:
+        return int(m.group(1)), int(m.group(2))
+    m_user = re.search(r"splus\.ir/([A-Za-z0-9_]+)/(\d+)", s)
+    if m_user:
+        return m_user.group(1), int(m_user.group(2))
+    return None, None
+
+
+def get_entity_title(ent, fallback=""):
+    if ent is None:
+        return str(fallback)
+    title = (
+        getattr(ent, "title", None)
+        or " ".join(filter(None, [getattr(ent, "first_name", None), getattr(ent, "last_name", None)]))
+        or getattr(ent, "username", None)
+    )
+    return str(title or fallback)
 
 
 def serialize_dialog(dlg):
@@ -194,10 +261,7 @@ def serialize_dialog(dlg):
     title = (
         getattr(dlg, "name", None)
         or getattr(dlg, "title", None)
-        or getattr(ent, "title", None)
-        or " ".join(filter(None, [getattr(ent, "first_name", None), getattr(ent, "last_name", None)]))
-        or getattr(ent, "username", None)
-        or str(did)
+        or get_entity_title(ent, str(did))
     )
 
     is_group = bool(getattr(dlg, "is_group", False))
@@ -213,18 +277,49 @@ def serialize_dialog(dlg):
     }
 
 
-def resolve_entity_from_dialogs(client, peer_id):
-    dialogs = call_maybe_async(client.get_dialogs, limit=200)
-    for d in dialogs or []:
+def find_chat_in_dialogs(client, peer_ref):
+    """در کل گفتگوهای اکانت می‌گردد و هم entity و هم عنوان گفتگو را برمی‌گرداند."""
+    dialogs = call_maybe_async(client.get_dialogs, limit=300) or []
+    ref_str = str(peer_ref).strip().lstrip("@").lower()
+    ref_clean_num = ref_str.lstrip("-")
+    if ref_clean_num.startswith("100") and len(ref_clean_num) > 5:
+        ref_clean_num_short = ref_clean_num[3:]
+    else:
+        ref_clean_num_short = ref_clean_num
+
+    for d in dialogs:
         did = getattr(d, "id", None)
         ent = getattr(d, "entity", None)
         eid = getattr(ent, "id", None)
-        if str(did) == str(peer_id) or str(eid) == str(peer_id):
-            return ent or did
-    s = str(peer_id).strip()
-    if s.lstrip("-").isdigit():
-        return int(s)
-    return call_maybe_async(client.get_entity, s)
+        uname = str(getattr(ent, "username", "") or "").lower()
+        title = (
+            getattr(d, "name", None)
+            or getattr(d, "title", None)
+            or get_entity_title(ent, str(did))
+        )
+
+        candidates = {str(did or "").lower(), str(eid or "").lower(), uname}
+        num_cands = set()
+        for c in list(candidates):
+            cl = c.lstrip("-")
+            if cl:
+                num_cands.add(cl)
+                if cl.startswith("100") and len(cl) > 5:
+                    num_cands.add(cl[3:])
+
+        if ref_str in candidates or ref_clean_num in num_cands or ref_clean_num_short in num_cands:
+            return (ent or did), str(title)
+
+    # اگر در لیست دیالوگ‌ها مستقیم پیدا نشد، تلاش با get_entity
+    s = str(peer_ref).strip()
+    target = int(s) if s.lstrip("-").isdigit() else s
+    ent = call_maybe_async(client.get_entity, target)
+    return ent, get_entity_title(ent, str(peer_ref))
+
+
+def resolve_entity_from_dialogs(client, peer_id):
+    ent, _ = find_chat_in_dialogs(client, peer_id)
+    return ent
 
 
 def get_cards_data():
@@ -251,15 +346,22 @@ def update_card_state(card_id, patch_fn):
         return updated
 
 
-def compute_interval_seconds(card):
+def get_interval_seconds(card):
+    sec = float(card.get("interval_sec") or 0)
+    if sec >= 1:
+        return round(sec, 1)
     rate = float(card.get("rate") or 0.33)
-    if rate <= 0:
-        return 3.0
-    return max(0.2, round(1.0 / rate, 2))
+    if rate > 0:
+        return max(1.0, round(1.0 / rate, 1))
+    return 3.0
 
 
 def card_worker(card_id):
-    stop_ev = None
+    """
+    حلقه تک‌نوبتی دقیق:
+    سر هر بازه زمانی (interval_sec)، دقیقاً یک‌بار ارسال پیام یا فوروارد انجام می‌شود
+    و تا رسیدن زمان نوبت بعدی صبر می‌کند.
+    """
     with state_lock:
         info = card_threads.get(card_id)
         if not info:
@@ -276,8 +378,10 @@ def card_worker(card_id):
                 break
 
             phone = normalize_phone(card.get("phone", ""))
-            ctype = card.get("type", "forward")
-            interval = compute_interval_seconds(card)
+            ctype = card.get("type", "send")
+            interval = get_interval_seconds(card)
+            acc_label = get_account_label(phone)
+            dest_label = card.get("dest_title") or str(card.get("dest_id") or "مقصد")
 
             try:
                 client = get_client(phone)
@@ -285,9 +389,12 @@ def card_worker(card_id):
                     src_chat, msg_id = parse_splus_link(card.get("src_link", ""))
                     if not src_chat or not msg_id:
                         raise ValueError("لینک پیام منبع نامعتبر است.")
-                    dst_raw = card.get("dest_id") or src_chat
+                    dst_raw = card.get("dest_id")
+                    if not dst_raw:
+                        raise ValueError("مقصد کارت مشخص نیست.")
                     src_ent = resolve_entity_from_dialogs(client, src_chat)
                     dst_ent = resolve_entity_from_dialogs(client, dst_raw)
+                    # دقیقاً فقط یک فوروارد در این نوبت
                     call_maybe_async(client.forward_messages, dst_ent, [msg_id], from_peer=src_ent)
 
                     def _ok_fwd(c):
@@ -295,7 +402,10 @@ def card_worker(card_id):
                         c["last_ts"] = now_ts()
 
                     update_card_state(card_id, _ok_fwd)
-                    add_activity(f"⇄ فوروارد — کارت «{card.get('name') or card_id}» ({card.get('src_link')})")
+                    add_activity(
+                        f"⇄ فوروارد انجام شد — کارت «{card.get('name') or dest_label}»",
+                        f"حساب: {acc_label} | مقصد: {dest_label} | پیام #{msg_id} از {card.get('src_title') or src_chat} | هر {interval} ثانیه"
+                    )
 
                 elif ctype == "send":
                     dst_raw = card.get("dest_id")
@@ -303,6 +413,7 @@ def card_worker(card_id):
                     if not dst_raw or not txt:
                         raise ValueError("مقصد یا متن پیام خالی است.")
                     dst_ent = resolve_entity_from_dialogs(client, dst_raw)
+                    # دقیقاً فقط یک ارسال پیام در این نوبت
                     call_maybe_async(client.send_message, dst_ent, txt)
 
                     def _ok_snd(c):
@@ -310,38 +421,28 @@ def card_worker(card_id):
                         c["last_ts"] = now_ts()
 
                     update_card_state(card_id, _ok_snd)
-                    add_activity(f"✉ ارسال پیام — کارت «{card.get('name') or card_id}» ({card.get('dest_title') or dst_raw})")
-
-                elif ctype == "keeper":
-                    call_maybe_async(client.get_me)
-                    interval = 30.0
-                    update_card_state(card_id, lambda c: c.update({"last_ts": now_ts()}))
-
-                elif ctype == "responder":
-                    dst_raw = card.get("dest_id")
-                    reply_txt = str(card.get("reply") or "")
-                    interval = 5.0
-                    if dst_raw and reply_txt:
-                        dst_ent = resolve_entity_from_dialogs(client, dst_raw)
-                        msgs = call_maybe_async(client.get_messages, dst_ent, limit=1)
-                        last_m = msgs[0] if isinstance(msgs, list) and msgs else (msgs if not isinstance(msgs, list) else None)
-                        last_id = getattr(last_m, "id", None)
-                        if last_id and last_id != card.get("_last_replied_id"):
-                            call_maybe_async(client.send_message, dst_ent, reply_txt)
-                            update_card_state(card_id, lambda c: c.update({
-                                "_last_replied_id": last_id,
-                                "total": int(c.get("total") or 0) + 1,
-                                "last_ts": now_ts(),
-                            }))
-                            add_activity(f"💬 پاسخ‌گو — کارت «{card.get('name') or card_id}»")
+                    short_txt = txt if len(txt) <= 35 else txt[:35] + "…"
+                    add_activity(
+                        f"✉ ارسال پیام انجام شد — کارت «{card.get('name') or dest_label}»",
+                        f"حساب: {acc_label} | مقصد: {dest_label} | متن: «{short_txt}» | هر {interval} ثانیه"
+                    )
+                else:
+                    raise ValueError("نوع کار نامعتبر است.")
 
             except Exception as e:
+                if is_kicked_error(e):
+                    mark_account_kicked(phone, str(e))
+                    break
                 update_card_state(card_id, lambda c: c.update({
                     "errors": int(c.get("errors") or 0) + 1,
                     "last_ts": now_ts(),
                 }))
-                add_activity(f"⚠ خطا — کارت «{card.get('name') or card_id}» ({e})")
+                add_activity(
+                    f"⚠ خطا در اجرا — کارت «{card.get('name') or dest_label}»",
+                    f"حساب: {acc_label} | مقصد: {dest_label} | نوع: {'فوروارد' if ctype == 'forward' else 'ارسال پیام'} | خطا: {e}"
+                )
 
+            # انتظار دقیق به اندازه ثانیه تنظیم‌شده قبل از اجرای تک‌پیام بعدی
             stop_ev.wait(interval)
     finally:
         update_card_state(card_id, lambda c: c.update({"running": False}))
@@ -356,7 +457,16 @@ def start_card_worker(card_id):
         ev = threading.Event()
         th = threading.Thread(target=card_worker, args=(card_id,), daemon=True)
         card_threads[card_id] = {"stop": ev, "thread": th}
-    update_card_state(card_id, lambda c: c.update({"running": True}))
+    updated = update_card_state(card_id, lambda c: c.update({"running": True}))
+    if updated:
+        acc_label = get_account_label(updated.get("phone"))
+        dest_label = updated.get("dest_title") or str(updated.get("dest_id") or "")
+        sec = get_interval_seconds(updated)
+        kind_fa = "فوروارد" if updated.get("type") == "forward" else "ارسال پیام"
+        add_activity(
+            f"▶ شروع کار — کارت «{updated.get('name') or dest_label}»",
+            f"حساب: {acc_label} | مقصد: {dest_label} | قابلیت: {kind_fa} | سرعت: هر {sec} ثانیه"
+        )
     th.start()
 
 
@@ -365,20 +475,32 @@ def stop_card_worker(card_id):
         info = card_threads.get(card_id)
         if info:
             info["stop"].set()
-    update_card_state(card_id, lambda c: c.update({"running": False}))
+    updated = update_card_state(card_id, lambda c: c.update({"running": False}))
+    if updated:
+        acc_label = get_account_label(updated.get("phone"))
+        dest_label = updated.get("dest_title") or str(updated.get("dest_id") or "")
+        add_activity(
+            f"■ توقف کار — کارت «{updated.get('name') or dest_label}»",
+            f"حساب: {acc_label} | مقصد: {dest_label}"
+        )
 
 
 def hydrate_on_boot():
     sessions = load_json(SESSIONS_FILE, {})
-    for ph, acc in sessions.items():
-        if isinstance(acc, dict) and acc.get("session"):
+    for ph, acc in list(sessions.items()):
+        if isinstance(acc, dict) and acc.get("session") and not acc.get("kicked"):
             try:
                 c = SoroushClient(StringSession(acc["session"]))
                 _connect_client(c)
-                with state_lock:
-                    active_clients[normalize_phone(ph)] = c
-            except Exception:
-                pass
+                me = call_maybe_async(c.get_me)
+                if not me:
+                    mark_account_kicked(ph, "عدم اعتبار نشست هنگام راه‌اندازی")
+                else:
+                    with state_lock:
+                        active_clients[normalize_phone(ph)] = c
+            except Exception as e:
+                if is_kicked_error(e):
+                    mark_account_kicked(ph, str(e))
 
     cards = get_cards_data()
     for c in cards:
@@ -472,6 +594,7 @@ class FonexServerHandler(BaseHTTPRequestHandler):
                     "phone": normalize_phone(ph),
                     "name": acc.get("name") or normalize_phone(ph),
                     "username": acc.get("username") or "",
+                    "kicked": bool(acc.get("kicked", False)),
                 })
             self._json(200, {"ok": True, "accounts": out})
             return
@@ -483,20 +606,17 @@ class FonexServerHandler(BaseHTTPRequestHandler):
                 return
             try:
                 client = get_client(ph)
-                raw_dlgs = call_maybe_async(client.get_dialogs, limit=200)
+                raw_dlgs = call_maybe_async(client.get_dialogs, limit=300)
                 dlgs = [serialize_dialog(d) for d in (raw_dlgs or [])]
                 self._json(200, {"ok": True, "dialogs": dlgs})
             except Exception as e:
+                if is_kicked_error(e):
+                    mark_account_kicked(ph, str(e))
                 self._json(500, {"ok": False, "error": str(e)})
             return
 
         if path in ("/api/cards", "api/cards"):
             self._json(200, {"ok": True, "cards": get_cards_data()})
-            return
-
-        if path in ("/api/runs", "api/runs"):
-            with state_lock:
-                self._json(200, {"ok": True, "runs": list(runs_store)})
             return
 
         if path in ("/api/activity", "api/activity"):
@@ -515,8 +635,7 @@ class FonexServerHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/api/request_code", "api/request_code"):
-            cc = data.get("cc") if data.get("force_cc") else None
-            ph = normalize_phone(data.get("phone", ""), cc=cc)
+            ph = normalize_phone(data.get("phone", ""))
             if not ph or len(ph) < 7:
                 self._json(400, {"ok": False, "error": "شماره را همراه با کد کشور وارد کنید (مثلاً 989123456789)."})
                 return
@@ -531,16 +650,15 @@ class FonexServerHandler(BaseHTTPRequestHandler):
                         "phone_code_hash": code_hash,
                         "created_at": now_ts(),
                     }
-                add_activity(f"📲 درخواست کد — +{ph} (hash={bool(code_hash)})")
+                add_activity(f"📲 درخواست کد تایید — +{ph}")
                 self._json(200, {"ok": True, "phone": ph, "phone_code_hash": code_hash})
             except Exception as e:
-                add_activity(f"⚠ خطای ارسال کد — +{ph} ({e})")
+                add_activity(f"⚠ خطای ارسال کد — +{ph}", str(e))
                 self._json(500, {"ok": False, "error": str(e)})
             return
 
         if path in ("/api/verify", "api/verify"):
-            cc = data.get("cc") if data.get("force_cc") else None
-            ph = normalize_phone(data.get("phone", ""), cc=cc)
+            ph = normalize_phone(data.get("phone", ""))
             code = str(data.get("code") or "").strip()
             with state_lock:
                 pend = pending_logins.get(ph)
@@ -552,7 +670,11 @@ class FonexServerHandler(BaseHTTPRequestHandler):
                 _call_sign_in(client, ph, code, pend["phone_code_hash"])
                 me = call_maybe_async(client.get_me)
                 sess_str = _extract_session_string(client)
-                full_name = " ".join(filter(None, [getattr(me, "first_name", ""), getattr(me, "last_name", "")])).strip() or getattr(me, "username", "") or ph
+                full_name = (
+                    " ".join(filter(None, [getattr(me, "first_name", ""), getattr(me, "last_name", "")])).strip()
+                    or getattr(me, "username", "")
+                    or ph
+                )
 
                 sessions = load_json(SESSIONS_FILE, {})
                 sessions[ph] = {
@@ -560,6 +682,7 @@ class FonexServerHandler(BaseHTTPRequestHandler):
                     "name": full_name,
                     "username": getattr(me, "username", "") or "",
                     "session": sess_str,
+                    "kicked": False,
                 }
                 save_json(SESSIONS_FILE, sessions)
 
@@ -570,47 +693,36 @@ class FonexServerHandler(BaseHTTPRequestHandler):
                 add_activity(f"✅ ورود حساب — {full_name} (+{ph})")
                 self._json(200, {"ok": True, "phone": ph, "name": full_name})
             except Exception as e:
-                add_activity(f"⚠ خطای ورود — +{ph} ({e})")
+                add_activity(f"⚠ خطای ورود — +{ph}", str(e))
                 self._json(400, {"ok": False, "error": str(e)})
             return
 
         if path in ("/api/remove_account", "api/remove_account"):
             ph = normalize_phone(data.get("phone", ""))
-            sessions = load_json(SESSIONS_FILE, {})
-            if ph in sessions:
-                del sessions[ph]
-                save_json(SESSIONS_FILE, sessions)
+            # متوقف و حذف کارت‌های مربوط به این حساب
+            cards = get_cards_data()
+            for c in cards:
+                if normalize_phone(c.get("phone")) == ph:
+                    stop_card_worker(c["id"])
             with state_lock:
-                active_clients.pop(ph, None)
-            add_activity(f"🚪 خروج از حساب — +{ph}")
-            self._json(200, {"ok": True, "phone": ph})
-            return
+                remaining_cards = [c for c in get_cards_data() if normalize_phone(c.get("phone")) != ph]
+                save_cards_data(remaining_cards)
 
-        if path in ("/api/messages", "api/messages"):
-            ph = normalize_phone(data.get("phone", ""))
-            chat_id = data.get("chat_id")
-            try:
-                client = get_client(ph)
-                ent = resolve_entity_from_dialogs(client, chat_id)
-                msgs = call_maybe_async(client.get_messages, ent, limit=25)
-                if not isinstance(msgs, list):
-                    msgs = [msgs] if msgs else []
-                out_msgs = []
-                for m in msgs:
-                    dt_val = getattr(m, "date", None)
-                    dt_str = dt_val.strftime("%Y-%m-%d %H:%M:%S") if hasattr(dt_val, "strftime") else str(dt_val or "")
-                    out_msgs.append({
-                        "id": getattr(m, "id", ""),
-                        "text": getattr(m, "message", None) or getattr(m, "text", None) or "[رسانه]",
-                        "date": dt_str,
-                        "out": bool(getattr(m, "out", False)),
-                    })
-                clean_id = str(chat_id).lstrip("-")
-                if clean_id.startswith("100"):
-                    clean_id = clean_id[3:]
-                self._json(200, {"ok": True, "messages": out_msgs, "link_base": f"https://splus.ir/c/{clean_id}/"})
-            except Exception as e:
-                self._json(500, {"ok": False, "error": str(e)})
+            sessions = load_json(SESSIONS_FILE, {})
+            acc = sessions.pop(ph, None)
+            save_json(SESSIONS_FILE, sessions)
+
+            with state_lock:
+                cli = active_clients.pop(ph, None)
+            if cli and hasattr(cli, "disconnect"):
+                try:
+                    call_maybe_async(cli.disconnect)
+                except Exception:
+                    pass
+
+            lbl = f"{(acc or {}).get('name') or ph} (+{ph})"
+            add_activity(f"🗑 حذف کامل حساب از پنل — {lbl}")
+            self._json(200, {"ok": True, "phone": ph})
             return
 
         if path in ("/api/resolve_link", "api/resolve_link"):
@@ -618,51 +730,98 @@ class FonexServerHandler(BaseHTTPRequestHandler):
             link = str(data.get("link") or "").strip()
             src_chat, msg_id = parse_splus_link(link)
             if not src_chat or not msg_id:
-                self._json(400, {"ok": False, "error": "لینک پیام نامعتبر است."})
+                self._json(400, {"ok": False, "error": "لینک پیام اشتباه است."})
                 return
             try:
                 client = get_client(ph)
-                ent = resolve_entity_from_dialogs(client, src_chat)
+                ent, chat_title = find_chat_in_dialogs(client, src_chat)
                 msgs = call_maybe_async(client.get_messages, ent, ids=msg_id)
                 m = msgs[0] if isinstance(msgs, list) and msgs else (msgs if not isinstance(msgs, list) else None)
                 if not m:
-                    self._json(404, {"ok": False, "error": "پیام پیدا نشد."})
+                    self._json(404, {"ok": False, "error": "پیامی با این شناسه در گفتگو پیدا نشد (لینک اشتباه است)."})
                     return
                 self._json(200, {
                     "ok": True,
+                    "verified": True,
                     "msg": {
                         "id": msg_id,
-                        "text": getattr(m, "message", None) or getattr(m, "text", None) or "",
-                        "media": "رسانه" if getattr(m, "media", None) else "",
+                        "chat_id": str(src_chat),
+                        "chat_title": chat_title or str(src_chat),
                     },
                 })
             except Exception as e:
-                self._json(500, {"ok": False, "error": str(e)})
+                if is_kicked_error(e):
+                    mark_account_kicked(ph, str(e))
+                self._json(400, {"ok": False, "error": f"لینک اشتباه است یا دسترسی وجود ندارد: {e}"})
             return
 
         if path in ("/api/card_save", "api/card_save"):
             cid = str(data.get("id") or "").strip()
-            if not cid or cid.startswith("tmp"):
+            is_new = (not cid) or cid.startswith("tmp")
+            if is_new:
                 cid = "c_" + uuid.uuid4().hex[:8]
+
             ph = normalize_phone(data.get("phone", ""))
+            ctype = str(data.get("type") or "send")
+            if ctype not in ("send", "forward"):
+                ctype = "send"
+
             src_link = str(data.get("src_link") or "").strip()
             src_chat, msg_id = parse_splus_link(src_link)
+            src_title = str(data.get("src_title") or "").strip()
 
+            # اگر کارت فوروارد است و لینک داده شده، خودکار مبدا را در اکانت پیدا و تایید کن
+            if ctype == "forward" and src_chat and msg_id and ph:
+                try:
+                    client = get_client(ph)
+                    ent, found_title = find_chat_in_dialogs(client, src_chat)
+                    msgs = call_maybe_async(client.get_messages, ent, ids=msg_id)
+                    m = msgs[0] if isinstance(msgs, list) and msgs else (msgs if not isinstance(msgs, list) else None)
+                    if not m:
+                        self._json(400, {"ok": False, "error": "لینک پیام اشتباه است یا پیام پیدا نشد."})
+                        return
+                    src_title = found_title or src_title or str(src_chat)
+                except Exception as e:
+                    if is_kicked_error(e):
+                        mark_account_kicked(ph, str(e))
+                    self._json(400, {"ok": False, "error": f"لینک پیام اشتباه است: {e}"})
+                    return
+
+            interval_sec = max(1.0, round(float(data.get("interval_sec") or 3.0), 1))
+            dest_id = data.get("dest_id")
+            dest_title = str(data.get("dest_title") or "").strip()
+            name = str(data.get("name") or dest_title or "").strip()
+            text_val = str(data.get("text") or "")
+
+            changes = []
             with state_lock:
                 cards = get_cards_data()
                 existing = next((c for c in cards if c.get("id") == cid), None)
+
+                if existing:
+                    if str(existing.get("name") or "") != name:
+                        changes.append(f"نام کارت به «{name}»")
+                    if str(existing.get("type") or "") != ctype:
+                        changes.append(f"قابلیت به «{'فوروارد' if ctype == 'forward' else 'ارسال پیام'}»")
+                    if round(float(existing.get("interval_sec") or 3.0), 1) != interval_sec:
+                        changes.append(f"سرعت به هر {interval_sec} ثانیه")
+                    if ctype == "send" and str(existing.get("text") or "") != text_val:
+                        changes.append("متن ارسال پیام")
+                    if ctype == "forward" and str(existing.get("src_link") or "") != src_link:
+                        changes.append(f"لینک پیام فوروارد (پیام #{msg_id} از {src_title})")
+
                 card_obj = {
                     "id": cid,
-                    "name": str(data.get("name") or "").strip(),
-                    "type": str(data.get("type") or "forward"),
+                    "name": name,
+                    "type": ctype,
                     "phone": ph,
                     "src_link": src_link,
+                    "src_title": src_title,
                     "msg_id": msg_id,
-                    "dest_id": data.get("dest_id") if data.get("dest_id") is not None else src_chat,
-                    "dest_title": str(data.get("dest_title") or ""),
-                    "rate": float(data.get("rate") or 0.33),
-                    "text": str(data.get("text") or ""),
-                    "reply": str(data.get("reply") or ""),
+                    "dest_id": dest_id if dest_id is not None else (existing.get("dest_id") if existing else None),
+                    "dest_title": dest_title or (existing.get("dest_title") if existing else ""),
+                    "interval_sec": interval_sec,
+                    "text": text_val,
                     "running": bool(existing.get("running")) if existing else False,
                     "total": int(existing.get("total") or 0) if existing else 0,
                     "errors": int(existing.get("errors") or 0) if existing else 0,
@@ -673,7 +832,27 @@ class FonexServerHandler(BaseHTTPRequestHandler):
                 cards.append(card_obj)
                 save_cards_data(cards)
 
-            self._json(200, {"ok": True, "card": card_obj})
+            acc_label = get_account_label(ph)
+            kind_fa = "فوروارد" if ctype == "forward" else "ارسال پیام"
+            if existing:
+                change_summary = "، ".join(changes) if changes else "بدون تغییر جدید"
+                add_activity(
+                    f"💾 اعمال تغییرات — کارت «{name}»",
+                    f"تغییر یافت: {change_summary} | حساب: {acc_label} | مقصد: {card_obj['dest_title']}"
+                )
+            else:
+                change_summary = f"ثبت اولیه ({kind_fa}، هر {interval_sec} ثانیه)"
+                add_activity(
+                    f"➕ کارت جدید ذخیره شد — «{name}»",
+                    f"حساب: {acc_label} | مقصد: {card_obj['dest_title']} | {change_summary}"
+                )
+
+            self._json(200, {
+                "ok": True,
+                "card": card_obj,
+                "changes": changes,
+                "change_summary": change_summary,
+            })
             return
 
         if path in ("/api/card_start", "api/card_start"):
@@ -696,10 +875,18 @@ class FonexServerHandler(BaseHTTPRequestHandler):
 
         if path in ("/api/card_delete", "api/card_delete"):
             cid = str(data.get("id") or "").strip()
+            cards = get_cards_data()
+            target = next((c for c in cards if c.get("id") == cid), None)
             stop_card_worker(cid)
             with state_lock:
                 cards = [c for c in get_cards_data() if c.get("id") != cid]
                 save_cards_data(cards)
+            if target:
+                acc_label = get_account_label(target.get("phone"))
+                add_activity(
+                    f"🗑 حذف کارت — «{target.get('name') or target.get('dest_title') or cid}»",
+                    f"حساب: {acc_label} | مقصد: {target.get('dest_title') or ''}"
+                )
             self._json(200, {"ok": True})
             return
 
