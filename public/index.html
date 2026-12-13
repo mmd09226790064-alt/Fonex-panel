@@ -60,8 +60,6 @@ header{padding:14px 2px 10px}
   border:1px solid var(--bord);cursor:pointer;font-size:18px;color:var(--acc)}
 .acct{display:inline-flex;align-items:center;gap:9px;padding:8px 13px;border-radius:16px;cursor:pointer;
   background:var(--glass);border:1px solid var(--bord)}
-.cc{direction:ltr}
-.cc span{direction:ltr}
 .hsep{color:var(--bord2);font-weight:400;margin:0 2px}
 .acct b{font-size:13px;color:var(--txt)}
 .acct .grid{color:var(--acc);font-size:15px}
@@ -84,6 +82,7 @@ h2.t{display:flex;align-items:baseline;gap:10px;margin:0 0 4px;font-size:21px;fo
 h2.t .dia{color:var(--acc);font-size:13px}
 h2.t small{font-size:11.5px;color:var(--dim);font-weight:400}
 .slabel{display:block;font-size:12px;color:var(--dim);margin:14px 2px 7px}
+.subTiny{font-size:11px;color:var(--dim);margin:5px 4px 0;opacity:.88}
 .chips{display:flex;align-items:center;gap:8px;margin:10px 0 4px;flex-wrap:wrap}
 .chip{padding:6px 13px;border-radius:999px;font-size:12px;background:var(--glass);border:1px solid var(--bord);color:var(--dim)}
 .chip.live{color:var(--acc);border-color:var(--bord2);box-shadow:0 0 calc(8px * var(--bio)) var(--glow)}
@@ -106,8 +105,6 @@ h2.t small{font-size:11.5px;color:var(--dim);font-weight:400}
 .input:focus{border-color:var(--bord2)}
 .input::placeholder{color:#8a5f66}
 .phoneRow{display:flex;gap:8px}
-.cc{display:inline-flex;align-items:center;gap:6px;padding:0 13px;border-radius:16px;background:rgba(0,0,0,.35);
-  border:1px solid var(--bord);color:var(--txt);font-family:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
 textarea.input{resize:vertical;min-height:74px}
 
 /* big gradient button */
@@ -120,12 +117,13 @@ textarea.input{resize:vertical;min-height:74px}
   color:var(--txt);font-family:inherit;font-size:13.5px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
 .btn:active{transform:scale(.97)}
 .btn.acc{background:linear-gradient(90deg,var(--acc2),var(--acc));color:#1c0407;font-weight:800;border:0}
+.btn.danger{background:linear-gradient(90deg,#ff6b6b,#d92642);color:#fff;font-weight:800;border:0}
 .btn.stop{background:rgba(0,0,0,.3)}
 .btn.x{border-color:var(--bord);color:var(--dim)}
 
 /* type pills */
-.typeRow{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
-.type{padding:9px 14px;border-radius:999px;font-size:12.5px;cursor:pointer;background:rgba(0,0,0,.3);
+.typeRow{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-start}
+.type{padding:9px 15px;border-radius:999px;font-size:12.5px;cursor:pointer;background:rgba(0,0,0,.3);
   border:1px solid var(--bord);color:var(--dim);font-family:inherit}
 .type.sel{background:linear-gradient(90deg,var(--acc2),var(--acc));color:#1c0407;font-weight:700;border:0;
   box-shadow:0 0 calc(12px * var(--bio)) var(--glow)}
@@ -136,10 +134,10 @@ textarea.input{resize:vertical;min-height:74px}
 .rateRow .mid{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;background:rgba(0,0,0,.22);padding:13px 8px}
 .rateRow .mid b{font-size:18px}
 .rateRow .mid span{font-size:12px;color:var(--dim)}
-.rateHint{font-size:11px;color:var(--dim);text-align:center;margin-top:7px}
+.rateHint{font-size:11.5px;color:var(--dim);text-align:center;margin-top:7px}
 
 /* status row inside card */
-.strow{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:12.5px;color:var(--dim);margin:12px 0 4px}
+.strow{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:12.5px;color:var(--dim);margin:10px 0 4px}
 .strow .live{display:inline-flex;align-items:center;gap:6px;color:var(--acc);font-weight:700}
 .strow .live i{width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 calc(8px * var(--bio)) var(--glow)}
 .strow .offd{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5c4a4d}
@@ -149,33 +147,39 @@ textarea.input{resize:vertical;min-height:74px}
 /* link row */
 .linkRow{display:flex;gap:8px;align-items:center}
 .linkRow .input{flex:1;direction:ltr;text-align:left;font-size:12.5px}
-.msgBadge{display:inline-flex;align-items:center;gap:8px;margin-top:9px;padding:7px 13px;border-radius:12px;
+.msgBadge{display:inline-flex;align-items:center;gap:8px;margin-top:9px;padding:8px 13px;border-radius:12px;
   background:rgba(0,0,0,.28);border:1px solid var(--bord);font-size:12px;color:var(--dim)}
 .msgBadge b{color:var(--ok)}
+.msgBadge.err{border-color:rgba(255,176,87,.45);color:var(--warn)}
 
 /* accounts */
 .acctCard{display:flex;align-items:center;gap:11px;background:rgba(0,0,0,.25);border:1px solid var(--bord);
   border-radius:20px;padding:13px;margin-top:12px}
-.avatar{width:52px;height:52px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;font-size:20px;font-weight:800;
+.acctCard.kicked{border-color:rgba(255,77,92,.45);background:rgba(255,40,60,.08)}
+.avatar{width:50px;height:50px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;font-size:19px;font-weight:800;
   background:radial-gradient(circle at 30% 25%,#5a1622,#1c0408);border:1px solid var(--bord2);color:var(--acc2)}
 .acctCard .inf{flex:1;min-width:0}
 .acctCard .nm{font-size:15.5px;font-weight:800;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.acctCard .nm .jobs{font-size:11px;color:var(--acc);font-weight:600;display:inline-flex;align-items:center;gap:5px}
-.acctCard .nm .jobs i{width:6px;height:6px;border-radius:50%;background:var(--acc)}
-.acctCard .ph{font-size:12px;color:var(--dim);direction:ltr;text-align:left}
-.badgeAct{padding:5px 12px;border-radius:999px;font-size:11.5px;color:var(--acc);border:1px solid var(--bord2);background:var(--glass)}
+.badgeAct{padding:5px 11px;border-radius:999px;font-size:11px;color:var(--acc);border:1px solid var(--bord2);background:var(--glass)}
 .badgeAct.on{background:linear-gradient(90deg,var(--acc2),var(--acc));color:#1c0407;font-weight:700;border:0}
-.trash{background:none;border:0;color:var(--dim);font-size:16px;cursor:pointer;padding:6px}
-.trash:active{color:var(--acc)}
+.badgeAct.kicked{background:rgba(255,77,92,.2);color:#ff8f99;border-color:rgba(255,77,92,.45)}
+.icAct{width:38px;height:38px;border-radius:12px;border:1px solid var(--bord2);background:var(--glass);
+  color:var(--txt);font-size:16px;cursor:pointer;display:grid;place-items:center;flex:0 0 auto}
+.icAct.on{background:linear-gradient(90deg,var(--acc2),var(--acc));color:#1c0407;font-weight:800;border:0}
+.icAct.del{color:var(--dim)}
+.icAct.del:active{color:var(--acc)}
 
 /* dialogs */
 .dlg{display:flex;align-items:center;gap:11px;padding:12px 13px;border-radius:16px;border:1px solid var(--bord);
-  background:rgba(0,0,0,.22);margin-top:10px;cursor:pointer}
-.dlg:active{border-color:var(--bord2)}
+  background:rgba(0,0,0,.22);margin-top:10px}
 .dlg .inf{flex:1;min-width:0}
 .dlg .t1{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dlg .t2{font-size:11.5px;color:var(--dim);margin-top:3px}
 .kbadge{padding:4px 11px;border-radius:999px;font-size:10.5px;color:var(--dim);border:1px solid var(--bord);white-space:nowrap}
+.plusAdd{width:38px;height:38px;border-radius:12px;border:0;cursor:pointer;font-size:20px;font-weight:800;
+  background:linear-gradient(90deg,var(--acc2),var(--acc));color:#1c0407;display:grid;place-items:center;flex:0 0 auto;
+  box-shadow:0 0 calc(10px * var(--bio)) var(--glow)}
+.plusAdd:active{transform:scale(.94)}
 .searchRow{position:relative;margin-top:10px}
 .searchRow .input{padding-inline-start:38px}
 .searchRow .sic{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);color:var(--dim)}
@@ -186,15 +190,13 @@ textarea.input{resize:vertical;min-height:74px}
 .actItem .l1{display:flex;justify-content:space-between;gap:8px;font-size:13.5px}
 .actItem .l1 b{color:var(--txt)}
 .actItem .tm{font-size:11px;color:var(--dim);direction:ltr;white-space:nowrap}
-.actItem .l2{font-size:11.5px;color:var(--dim);direction:ltr;text-align:left;margin-top:5px;word-break:break-all}
+.actItem .l2{font-size:11.5px;color:var(--dim);text-align:start;margin-top:5px;line-height:1.7;word-break:break-word}
 
 /* tasks */
 .taskItem{border:1px solid var(--bord);border-radius:18px;background:rgba(0,0,0,.22);padding:13px;margin-top:10px}
-.taskItem .l1{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
+.taskItem .l1{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;flex-wrap:wrap}
 .taskItem .l1 .kind{font-size:10.5px;color:var(--dim);border:1px solid var(--bord);border-radius:999px;padding:3px 10px;font-weight:400}
-.pbar{height:7px;border-radius:99px;background:rgba(0,0,0,.4);overflow:hidden;margin-top:10px}
-.pbar>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--acc2),var(--acc));
-  box-shadow:0 0 calc(8px * var(--bio)) var(--glow);transition:width .4s}
+.taskItem .submeta{font-size:11.5px;color:var(--dim);margin-top:6px}
 .taskItem .l2{display:flex;justify-content:space-between;align-items:center;margin-top:9px;font-size:12px;color:var(--dim)}
 
 /* navbar + sliding red ring */
@@ -244,7 +246,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 .seg button.sel{background:linear-gradient(90deg,var(--acc2),var(--acc));color:#1c0407;font-weight:700}
 .prevBox{margin-top:10px;border:1px solid var(--bord2);border-radius:var(--rad);background:var(--glass);padding:16px}
 .prevBox .t{font-size:17px;font-weight:800;display:flex;justify-content:space-between;align-items:center}
-.prevBox .t .k{font-size:10.5px;color:var(--dim);border:1px solid var(--bord2);border-radius:999px;padding:4px 12px;color:var(--acc)}
+.prevBox .t .k{font-size:10.5px;border:1px solid var(--bord2);border-radius:999px;padding:4px 12px;color:var(--acc)}
 .prevBox .dm{font-size:11px;color:var(--dim);margin-top:6px}
 .prevBox .r{display:flex;gap:10px;justify-content:flex-start;margin-top:12px}
 
@@ -253,17 +255,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 #modal.open{display:flex}
 #modalBox{width:100%;max-width:520px;max-height:76vh;overflow-y:auto;background:linear-gradient(170deg,#1c050b,#160307);
   border:1px solid var(--bord2);border-radius:26px 26px 0 0;padding:18px 16px 24px}
-.msgItem{border:1px solid var(--bord);border-radius:15px;background:rgba(0,0,0,.25);padding:11px 13px;margin-top:10px}
-.msgItem .l1{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--dim);direction:ltr}
-.msgItem .tx{font-size:13px;margin-top:6px;line-height:1.8;word-break:break-word}
-.msgItem .sel{margin-top:9px}
+.msgItem{border:1px solid var(--bord);border-radius:15px;background:rgba(0,0,0,.25);padding:13px 14px;margin-top:10px}
 #toast{position:fixed;bottom:86px;left:50%;transform:translateX(-50%);z-index:90;background:#24060c;color:var(--txt);
-  border:1px solid var(--bord2);padding:11px 20px;border-radius:999px;font-size:13px;display:none;max-width:86vw;text-align:center;
+  border:1px solid var(--bord2);padding:11px 20px;border-radius:999px;font-size:13px;display:none;max-width:88vw;text-align:center;
   box-shadow:0 10px 30px rgba(0,0,0,.5)}
-.banner{display:flex;align-items:center;gap:9px;background:var(--glass);border:1px dashed var(--bord2);
-  border-radius:16px;padding:11px 14px;font-size:12.5px;color:var(--acc);margin-bottom:4px}
-.banner .iconbtn{margin-inline-start:auto}
-.empty{font-size:12.5px;color:var(--dim);text-align:center;padding:26px 8px;line-height:2}
+.empty{font-size:12.5px;color:var(--dim);text-align:center;padding:24px 8px;line-height:2}
 .hidden{display:none!important}
 @media (max-width:390px){.hmain{font-size:21px}.nitem{padding:6px 7px}}
 </style>
@@ -306,17 +302,14 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
   <section id="v-accounts">
     <div class="card">
       <h2 class="t"><span class="dia">◆</span><span data-i18n="connectAcc">اتصال حساب</span><small data-i18n="login">ورود</small></h2>
-      <label class="slabel" data-i18n="phoneLbl">شمارهٔ تلفن</label>
-      <div class="phoneRow">
-        <button class="cc" id="ccBtn"><span id="ccFlag">🇮🇷</span><span id="ccCode">+98</span> ‹</button>
-        <input class="input" id="phoneInp" placeholder="912 345 6789" inputmode="numeric">
-      </div>
+      <label class="slabel" data-i18n="phoneLbl">شماره رو وارد کنید</label>
+      <input class="input" id="phoneInp" placeholder="989123456789" inputmode="numeric" style="direction:ltr;text-align:left">
+      <div class="subTiny" data-i18n="phoneSubHint">همراه با کد کشور</div>
       <div class="phoneRow hidden" id="codeRow" style="margin-top:10px">
         <input class="input" id="codeInp" placeholder="کد تأیید" inputmode="numeric">
         <button class="btn acc" id="btnVerify" style="white-space:nowrap" data-i18n="enter">ورود</button>
       </div>
       <button class="bigBtn" id="btnSendCode"><span data-i18n="sendCode">ارسال کد</span> ●</button>
-      <p class="note" data-i18n="phoneNote">کد کشور به‌طور خودکار اضافه می‌شود — فقط خود شماره را وارد کنید؛ بدون پیش‌شماره و بدون صفر ابتدا.</p>
       <p class="note hidden" id="codeHint"></p>
     </div>
     <div class="card">
@@ -328,7 +321,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 
   <!-- ═══ گفتگوها ═══ -->
   <section id="v-chats" hidden>
-    <div id="pickerBanner" class="banner hidden"><span>💬</span><span id="pickerTxt"></span><button class="iconbtn" id="pickerX">✕</button></div>
     <div class="card">
       <h2 class="t"><span class="dia">◆</span><span data-i18n="chats">گفتگوها</span><small id="chatsOf"></small></h2>
       <div class="activeBar">
@@ -336,7 +328,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
         <select id="dlgAcctSel"></select>
         <button class="iconbtn" id="btnDlgRef" title="بازخوانی">⟳</button>
       </div>
-      <div class="typeRow" id="dlgFilterRow" style="margin-top:10px;justify-content:flex-start">
+      <div class="typeRow" id="dlgFilterRow" style="margin-top:10px">
         <button class="type sel" data-df="all" data-i18n="allChats">همه</button>
         <button class="type" data-df="group" data-i18n="group">گروه</button>
         <button class="type" data-df="private" data-i18n="priv">شخصی</button>
@@ -359,15 +351,14 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
         <span class="chip" id="chipFwd">0</span>
         <button class="iconbtn" id="btnCardRef">⟳</button>
       </div>
-      <div id="cardList"><div class="empty" data-i18n="noCards">کارتی نیست — با دکمهٔ زیر اولین کارت را بسازید.</div></div>
-      <button class="btn acc" id="btnAddCard" style="width:100%;justify-content:center;margin-top:14px">＋ <span data-i18n="newCard">کارت جدید</span></button>
+      <div id="cardList"><div class="empty" data-i18n="noCards">کارتی برای این حساب نیست — از بخش گفتگوها روی ＋ کنار هر گفتگو بزنید.</div></div>
     </div>
   </section>
 
-  <!-- ═══ وظایف ═══ -->
+  <!-- ═══ وظایف (وضعیت‌ها) ═══ -->
   <section id="v-tasks" hidden>
     <div class="card">
-      <h2 class="t"><span class="dia">◆</span><span data-i18n="tasks">وظایف</span><small data-i18n="runManage">مدیریت اجرا</small></h2>
+      <h2 class="t"><span class="dia">◆</span><span data-i18n="tasks">وضعیت‌ها و وظایف</span><small data-i18n="runManage">همه حساب‌ها</small></h2>
       <div id="taskList"><div class="empty" data-i18n="noTasks">فعالیت در حال اجرایی نیست.</div></div>
     </div>
   </section>
@@ -375,7 +366,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
   <!-- ═══ فعالیت ═══ -->
   <section id="v-activity" hidden>
     <div class="card">
-      <h2 class="t"><span class="dia">◆</span><span data-i18n="recentSends">آخرین رویدادها</span><small data-i18n="logBook">دفتر ثبت</small></h2>
+      <h2 class="t"><span class="dia">◆</span><span data-i18n="recentSends">آخرین فعالیت‌ها</span><small data-i18n="logBook">همه حساب‌ها</small></h2>
       <div style="text-align:left"><button class="iconbtn" id="btnActRef">⟳</button></div>
       <div id="actList"><div class="empty" data-i18n="noAct">هنوز رویدادی ثبت نشده است.</div></div>
     </div>
@@ -387,7 +378,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
   <button class="nitem" data-tab="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="8" cy="8" r="3.2"/><circle cx="16.5" cy="9.5" r="2.6"/><path d="M3 19c0-3 2.4-4.6 5-4.6s5 1.6 5 4.6M15 14.6c2.3.2 4 1.6 4 4.4"/></svg><span data-i18n="navAcc">حساب‌ها</span></button>
   <button class="nitem" data-tab="chats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h13a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" transform="translate(1,-1)"/></svg><span data-i18n="navChats">گفتگوها</span></button>
   <button class="nitem" data-tab="cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h13m0 0-3-3m3 3-3 3M20 16H7m0 0 3-3m-3 3 3 3"/></svg><span data-i18n="navCards">کارت‌ها</span></button>
-  <button class="nitem" data-tab="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="17" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></svg><span data-i18n="navTasks">وظایف …</span></button>
+  <button class="nitem" data-tab="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="17" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></svg><span data-i18n="navTasks">وضعیت‌ها</span></button>
   <button class="nitem" data-tab="activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span data-i18n="navAct">فعالیت</span></button>
   <span class="ndiv"></span>
   <button class="nitem" id="btnHelp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 4h11a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V6a2 2 0 0 1 2-2z" transform="translate(-1,0)"/></svg><span data-i18n="navHelp">راهنما</span></button>
@@ -444,84 +435,84 @@ const PALETTES=[
  {id:'maroon',name:'Maroon',bg1:'#100204',bg2:'#1f050a',acc:'#c22e4a',acc2:'#e88a8f',glow:'rgba(194,46,74,.45)',bord:'rgba(230,140,150,.14)',bord2:'rgba(230,140,150,.28)',dim:'#bd9198'},
 ];
 const DEF={pal:'crimson',depth:22,rays:50,bio:100,rad:26,fs:100,bub:2,mot:1};
-const CCS=[{fa:'ایران',en:'Iran',cc:'98',fl:'🇮🇷'},{fa:'عراق',en:'Iraq',cc:'964',fl:'🇮🇶'},{fa:'ترکیه',en:'Türkiye',cc:'90',fl:'🇹🇷'},{fa:'آلمان',en:'Germany',cc:'49',fl:'🇩🇪'},{fa:'امارات',en:'UAE',cc:'971',fl:'🇦🇪'},{fa:'افغانستان',en:'Afghanistan',cc:'93',fl:'🇦🇫'},{fa:'کانادا',en:'Canada',cc:'1',fl:'🇨🇦'}];
-const RATES=[0.1,0.15,0.2,0.25,0.33,0.5,0.66,1,1.5,2];
-const TYPES=['send','forward','keeper','responder','react','privacy'];
+const TYPES=['send','forward'];
 
 /* ─── i18n ─── */
 const L={
-fa:{connectAcc:'اتصال حساب',login:'ورود',phoneLbl:'شمارهٔ تلفن',enter:'ورود',sendCode:'ارسال کد',
-phoneNote:'کد کشور به‌طور خودکار اضافه می‌شود — فقط خود شماره را وارد کنید؛ بدون پیش‌شماره و بدون صفر ابتدا.',
+fa:{connectAcc:'اتصال حساب',login:'ورود',phoneLbl:'شماره رو وارد کنید',phoneSubHint:'همراه با کد کشور',enter:'ورود',sendCode:'ارسال کد',
 connectedAcc:'حساب‌های متصل',accList:'فهرست حساب‌ها',noAcc:'هنوز حسابی متصل نشده است — از کارت بالا وارد شوید.',
 chats:'گفتگوها',refresh:'بازخوانی',pickAccFirst:'ابتدا یک حساب را انتخاب یا متصل کنید.',
 activeAccLbl:'حساب فعال:',allChats:'همه',logout:'خروج',
-repCards:'کارت‌های تکرارشونده',messenger:'پیام‌رسان',noCards:'کارتی نیست — با دکمهٔ زیر اولین کارت را بسازید.',
-newCard:'کارت جدید',tasks:'وظایف',runManage:'مدیریت اجرا',noTasks:'فعالیت در حال اجرایی نیست.',
-recentSends:'آخرین رویدادها',logBook:'دفتر ثبت',noAct:'هنوز رویدادی ثبت نشده است.',
-navAcc:'حساب‌ها',navChats:'گفتگوها',navCards:'کارت‌ها',navTasks:'وظایف …',navAct:'فعالیت',navHelp:'راهنما',navTheme:'استودیو',
+repCards:'کارت‌های تکرارشونده',messenger:'پیام‌رسان',noCards:'کارتی برای این حساب نیست — از بخش گفتگوها روی ＋ کنار هر گفتگو بزنید.',
+tasks:'وضعیت‌ها و وظایف',runManage:'همه حساب‌ها',noTasks:'فعالیت در حال اجرایی نیست.',
+recentSends:'آخرین فعالیت‌ها',logBook:'همه حساب‌ها',noAct:'هنوز رویدادی ثبت نشده است.',
+navAcc:'حساب‌ها',navChats:'گفتگوها',navCards:'کارت‌ها',navTasks:'وضعیت‌ها',navAct:'فعالیت',navHelp:'راهنما',navTheme:'استودیو',
 studio:'استودیوی عمق',studioSub:'شخصی‌سازی کنسول Fonex',palette:'پالت سرخ',waterSet:'تنظیمات آب',depth:'عمق آب',
 rays:'پرتوهای نور',bio:'زیست‌تابی',radius:'گردی شیشه',fsize:'اندازهٔ متن',env:'محیط',bubbles:'حباب‌ها',
 off:'خاموش',low:'کم',high:'زیاد',motion:'حرکت',calm:'آرام',moving:'متحرک',preview:'پیش‌نمایش',
 consoleGlass:'شیشهٔ کنسول',running:'در حال اجرا',sampleText:'نمونهٔ متن کم‌رنگ',start:'شروع',cancel:'لغو',
 reset:'بازنشانی',close:'بستن',helpT:'راهنما',helpSub:'کار با پنل Fonex',
-apply:'اعمال',stop:'توقف',del:'حذف',workType:'نوع کار',typeSend:'ارسال پیام',typeFwd:'فوروارد',typeKeeper:'نگهبان',
-typeResp:'پاسخ‌گو',typeReact:'ری‌اکشن',typePriv:'محرماته',srcLink:'لینک پیام منبع',dest:'مقصد',msgText:'متن پیام',
-replyText:'متن پاسخ خودکار',chooseMsg:'انتخاب پیام از چت',pickDest:'انتخاب مقصد از گفتگوها',rateFwd:'فوروارد/ث',
-rateHint:x=>'یک '+(x==='send'?'ارسال':'فوروارد')+' هر '+x+' ثانیه',inUse:'در حال استفاده',select:'انتخاب',
-active:'فعال',activeJobs:'کار فعال',stopped:'متوقف',total:'فوروارد',errors:'خطا',members:'عضو',priv:'شخصی',
-group:'گروه',pickMsg:'انتخاب این پیام',codeSent:x=>'کد تأیید به اپ سروش پلاسِ '+x+' ارسال شد — آن را اینجا وارد کنید',
-offlineBadge:'سرور متصل نیست — سرور را روشن کنید (بدون دادهٔ نمایشی)',offlineToast:'سرور در دسترس نیست؛ ابتدا سرور واقعی را اجرا کنید',
-statusReal:x=>'وضعیت: متصل ✓ — '+x.N+' حساب متصل',connErr:'سرور در دسترس نیست',
-needAcc:'ابتدا یک حساب متصل و انتخاب کنید',needLink:'لینک پیام منبع را وارد کنید',needDest:'مقصد را انتخاب کنید',
-needText:'متن پیام را بنویسید',saved:'ذخیره شد ✓',delQ:'این کارت حذف شود؟',exitQ:x=>'از حساب '+x+' خارج شود؟',
-loggedOut:'حساب خارج شد ✓',started:'شروع شد ▶',stoppedT:'متوقف شد ■',naType:'این نوع کارت در این نسخه فعال نیست',
-linkSet:'پیام انتخاب شد ✓',noMsgs:'پیامی یافت نشد',srcPick:x=>'حالت انتخاب: برای کارت «'+x+'» یک پیام به‌عنوان منبع بزنید',
-destPick:x=>'حالت انتخاب: برای کارت «'+x+'» یک گفتگو به‌عنوان مقصد بزنید',keeperNote:'حساب را روشن و آنلاین نگه می‌دارد (پینگ هر ۳۰ ثانیه)',
-respNote:'به آخرین پیامِ گفتگو، متن پاسخ را می‌فرستد (بازبینی هر ۵ ثانیه)',chat:'چت',card:'کارت',run:'اجرا',
-done:'تمام شد',sent:'ارسال‌شده',helpHTML:`
-<p><b>۱) اتصال حساب:</b> شماره را بدهید، کد در اپ سروش پلاسِ همان شماره می‌آید، کد را وارد کنید.</p>
-<p><b>۲) انتخاب حساب فعال:</b> از منوی بالا یا نوار انتخاب حساب فعال می‌توانید حساب موردنظر را انتخاب کنید تا گفتگوها و کارهای همان حساب نمایش داده شوند.</p>
-<p><b>۳) کارت‌ها:</b> هر کارت یک کار تکراری است. «فوروارد» پیامِ لینک منبع را با نرخ دلخواه مرتب فوروارد می‌کند. «ارسال پیام» متن دلخواه را به مقصدِ انتخاب‌شده می‌فرستد.</p>
-<p><b>۴) وظایف و فعالیت:</b> وضعیت اجرای واقعی و گزارش رویدادها از سرور خوانده می‌شود.</p>`},
-en:{connectAcc:'Connect account',login:'Login',phoneLbl:'Phone number',enter:'Enter',sendCode:'Send code',
-phoneNote:'Country code is added automatically — enter the number only, without prefix and without leading zero.',
+apply:'اعمال',stop:'توقف',del:'حذف',workType:'قابلیت',typeSend:'ارسال پیام',typeFwd:'فوروارد',
+srcLink:'لینک پیام منبع',dest:'مقصد',msgText:'متن پیام',
+secUnit:'ثانیه',
+rateHintSend:x=>'تنظیم ثانیه برای ارسال پیام (هر '+x+' ثانیه یک پیام)',
+rateHintFwd:x=>'تنظیم ثانیه برای فوروارد (هر '+x+' ثانیه یک فوروارد)',
+activeAccTag:'اکانت فعال',kickedTag:'از اکانت اخراج شد',
+stopped:'متوقف',total:'فوروارد',errors:'خطا',members:'عضو',priv:'شخصی',
+group:'گروه',codeSent:x=>'کد تأیید به اپ سروش پلاسِ '+x+' ارسال شد — آن را اینجا وارد کنید',
+offlineBadge:'سرور متصل نیست — سرور را روشن کنید',offlineToast:'سرور در دسترس نیست',
+statusReal:x=>'وضعیت: متصل ✓ — '+x.N+' حساب',connErr:'سرور در دسترس نیست',
+needAcc:'ابتدا یک حساب فعال انتخاب کنید',needLink:'لینک پیام منبع را وارد کنید',
+needText:'متن پیام را بنویسید',saved:'اعمال شد ✓',delQ:'این کارت حذف شود؟',exitQ:x=>'حساب '+x+' از پنل خارج و فراموش شود؟',
+loggedOut:'حساب از پنل حذف شد ✓',started:'شروع شد ▶',stoppedT:'متوقف شد ■',
+sent:'ارسال‌شده',cardCreated:x=>'کارت برای «'+x+'» ساخته شد',
+msgVerified:(id,title)=>'پیام #' + id + ' از «' + title + '» (تایید شده ✓)',
+verifyingLink:'در حال بررسی لینک پیام در کل حساب…',
+helpHTML:`
+<p><b>۱) اتصال و مدیریت حساب‌ها:</b> شماره را همراه با کد کشور وارد کنید. کنار هر حساب دکمه تیک برای انتخاب «اکانت فعال» و دکمه سطل زباله برای خروج و حذف کامل آن از سرور قرار دارد.</p>
+<p><b>۲) ساخت کارت از گفتگوها:</b> وارد بخش «گفتگوها» شوید و کنار هر گروه یا چت دکمه <b>＋</b> را بزنید تا یک کارت اختصاصی برای همان گفتگو ساخته شود.</p>
+<p><b>۳) ارسال پیام و فوروارد:</b> هر کارت دو قابلیت دارد: ارسال پیام و فوروارد. در هر نوبت زمانی (برحسب ثانیه) فقط یک‌بار ارسال یا فوروارد انجام می‌شود تا زمانی که دکمه «توقف» را بزنید.</p>
+<p><b>۴) اعمال تغییرات:</b> هر تغییری در متن، لینک یا سرعت تا زمانی که دکمه «اعمال» را نزنید روی کارت ذخیره و جایگزین نمی‌شود.</p>`},
+en:{connectAcc:'Connect account',login:'Login',phoneLbl:'Enter phone number',phoneSubHint:'With country code',enter:'Enter',sendCode:'Send code',
 connectedAcc:'Connected accounts',accList:'Account list',noAcc:'No account connected yet — sign in above.',
 chats:'Chats',refresh:'Refresh',pickAccFirst:'Connect and select an account first.',
 activeAccLbl:'Active account:',allChats:'All',logout:'Logout',
-repCards:'Repeating cards',messenger:'Messenger',noCards:'No cards yet — create the first one below.',
-newCard:'New card',tasks:'Tasks',runManage:'Run manager',noTasks:'Nothing is running.',
-recentSends:'Latest events',logBook:'Log book',noAct:'No events recorded yet.',
-navAcc:'Accounts',navChats:'Chats',navCards:'Cards',navTasks:'Tasks …',navAct:'Activity',navHelp:'Help',navTheme:'Studio',
+repCards:'Repeating cards',messenger:'Messenger',noCards:'No cards for this account — tap ＋ next to any chat.',
+tasks:'Statuses & Tasks',runManage:'All accounts',noTasks:'Nothing is running.',
+recentSends:'Latest activity',logBook:'All accounts',noAct:'No events recorded yet.',
+navAcc:'Accounts',navChats:'Chats',navCards:'Cards',navTasks:'Statuses',navAct:'Activity',navHelp:'Help',navTheme:'Studio',
 studio:'Depth Studio',studioSub:'Customize the Fonex console',palette:'Red palette',waterSet:'Water settings',depth:'Water depth',
 rays:'Light rays',bio:'Bioluminescence',radius:'Glass radius',fsize:'Text size',env:'Environment',bubbles:'Bubbles',
 off:'Off',low:'Low',high:'High',motion:'Motion',calm:'Calm',moving:'Moving',preview:'Preview',
 consoleGlass:'Console glass',running:'Running',sampleText:'Sample dim text',start:'Start',cancel:'Cancel',
 reset:'Reset',close:'Close',helpT:'Help',helpSub:'Using the Fonex panel',
-apply:'Apply',stop:'Stop',del:'Delete',workType:'Work type',typeSend:'Send msg',typeFwd:'Forward',typeKeeper:'Keeper',
-typeResp:'Responder',typeReact:'React',typePriv:'Privacy',srcLink:'Source message link',dest:'Destination',msgText:'Message text',
-replyText:'Auto-reply text',chooseMsg:'Pick message from chat',pickDest:'Pick destination from chats',rateFwd:'fwd/sec',
-rateHint:x=>'One '+(x==='send'?'send':'forward')+' every '+x+'s',inUse:'In use',select:'Select',
-active:'Active',activeJobs:'active jobs',stopped:'Stopped',total:'forwards',errors:'errors',members:'members',priv:'Private',
-group:'Group',pickMsg:'Pick this message',codeSent:x=>'Code was sent to the Soroush Plus app of '+x+' — enter it here',
-offlineBadge:'Server unreachable — start the backend server (no mock data)',offlineToast:'Server unreachable; start the backend first',
+apply:'Apply',stop:'Stop',del:'Delete',workType:'Feature',typeSend:'Send message',typeFwd:'Forward',
+srcLink:'Source message link',dest:'Destination',msgText:'Message text',
+secUnit:'sec',
+rateHintSend:x=>'Set seconds for sending message (1 message every '+x+'s)',
+rateHintFwd:x=>'Set seconds for forward (1 forward every '+x+'s)',
+activeAccTag:'Active account',kickedTag:'Kicked from account',
+stopped:'Stopped',total:'forwards',errors:'errors',members:'members',priv:'Private',
+group:'Group',codeSent:x=>'Code sent to Soroush Plus app of '+x,
+offlineBadge:'Server unreachable',offlineToast:'Server unreachable',
 statusReal:x=>'Status: connected ✓ — '+x.N+' accounts',connErr:'Server unreachable',
-needAcc:'Connect & select an account first',needLink:'Enter the source message link',needDest:'Pick a destination',
-needText:'Write the message text',saved:'Saved ✓',delQ:'Delete this card?',exitQ:x=>'Log out of '+x+'?',
-loggedOut:'Logged out ✓',started:'Started ▶',stoppedT:'Stopped ■',naType:'This card type is disabled in this build',
-linkSet:'Message picked ✓',noMsgs:'No message found',srcPick:x=>'Picking: tap a message as source for card “'+x+'”',
-destPick:x=>'Picking: tap a chat as destination for card “'+x+'”',keeperNote:'Keeps the account online (ping every 30s)',
-respNote:'Replies to the newest message of a chat (checked every 5s)',chat:'Chat',card:'Card',run:'Run',
-done:'Done',sent:'sent',helpHTML:`
-<p><b>1) Connect:</b> enter the phone, get the code in that number's Soroush Plus app, type the code.</p>
-<p><b>2) Active account:</b> switch the active account from the top bar or the active account selector to view that account's chats and jobs.</p>
-<p><b>3) Cards:</b> each card is a repeating job for forwarding or sending messages.</p>
-<p><b>4) Tasks & Activity:</b> live execution status and logs come directly from the server.</p>`}};
+needAcc:'Select an active account first',needLink:'Enter the source message link',
+needText:'Write the message text',saved:'Applied ✓',delQ:'Delete this card?',exitQ:x=>'Remove account '+x+' from panel?',
+loggedOut:'Account removed ✓',started:'Started ▶',stoppedT:'Stopped ■',
+sent:'sent',cardCreated:x=>'Card created for “'+x+'”',
+msgVerified:(id,title)=>'Message #' + id + ' from “' + title + '” (Verified ✓)',
+verifyingLink:'Searching account for message link…',
+helpHTML:`
+<p><b>1) Accounts:</b> Enter phone with country code. Tap ✓ to set active account or 🗑 to remove it completely.</p>
+<p><b>2) Create Card from Chats:</b> Tap <b>＋</b> next to any chat to create a dedicated card for it.</p>
+<p><b>3) Single Execution per Interval:</b> Sends or forwards once per configured interval until stopped.</p>
+<p><b>4) Apply Changes:</b> Edits only replace saved card settings when you press Apply.</p>`}};
 const t=(k,...a)=>{let v=L[S.lang][k]??L.fa[k];return typeof v==='function'?v(...a):v};
 
 /* ─── state ─── */
-let S={online:false,accounts:[],sel:null,cards:[],activity:[],runs:[],dialogs:[],
-       dlgFilter:'all',lang:localStorage.fx_lang||'fa',tab:'accounts',picker:null,
-       cc:CCS[0],pending:null,edit:{},tmp:0};
+let S={online:false,accounts:[],sel:null,cards:[],activity:[],dialogs:[],
+       dlgFilter:'all',lang:localStorage.fx_lang||'fa',tab:'accounts',
+       pending:null,edit:{},tmp:0};
 let T={...DEF,...JSON.parse(localStorage.fx_theme||'{}')};
 
 /* ─── theme studio ─── */
@@ -568,7 +559,7 @@ function bindStudio(){
 
 /* ─── helpers ─── */
 function toast(m){const el=$('#toast');el.textContent=m;el.style.display='block';
-  clearTimeout(toast._t);toast._t=setTimeout(()=>el.style.display='none',2600)}
+  clearTimeout(toast._t);toast._t=setTimeout(()=>el.style.display='none',2800)}
 
 async function apiGet(path){
   const urls=[path.startsWith('/')?path:'/api/'+path, path.startsWith('/')?path:'api/'+path];
@@ -630,22 +621,30 @@ function updateServerBadge(){
 function openModal(html){$('#modalBox').innerHTML=html;$('#modal').classList.add('open')}
 function closeModal(){$('#modal').classList.remove('open')}
 $('#modal').onclick=e=>{if(e.target.id==='modal')closeModal()};
-function confirmQ(msg){return new Promise(res=>{openModal(`<div class="msgItem" style="font-size:14px">${esc(msg)}</div>
-  <div style="display:flex;gap:10px;margin-top:14px"><button class="btn acc" id="cok" style="flex:1;justify-content:center">✓ ${t('apply')}</button>
-  <button class="btn" id="cno" style="flex:1;justify-content:center">${t('cancel')}</button></div>`);
-  $('#cok').onclick=()=>{closeModal();res(true)};$('#cno').onclick=()=>{closeModal();res(false)}})}
+
+function confirmDeleteModal(msg){
+  return new Promise(res=>{
+    openModal(`<div class="msgItem" style="font-size:14.5px;font-weight:700">${esc(msg)}</div>
+      <div style="display:flex;gap:10px;margin-top:14px">
+        <button class="btn danger" id="cok" style="flex:1;justify-content:center">🗑 ${t('del')}</button>
+        <button class="btn" id="cno" style="flex:1;justify-content:center">${t('cancel')}</button>
+      </div>`);
+    $('#cok').onclick=()=>{closeModal();res(true)};
+    $('#cno').onclick=()=>{closeModal();res(false)};
+  });
+}
+
 function tstr(ts){if(!ts)return'—';const d=new Date(ts*1000);return d.toTimeString().slice(0,8)}
 function tdate(ts){const d=new Date((ts||Date.now()/1000)*1000);
   const p=n=>String(n).padStart(2,'0');
   return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())} , ${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()}`}
-function typeIcon(ty){return{send:'✉',forward:'⇄',keeper:'🛡',responder:'💬',react:'★',privacy:'🔒'}[ty]||'⇄'}
+function typeIcon(ty){return ty==='forward'?'⇄':'✉'}
 
 /* ─── i18n apply ─── */
 function applyLang(){
   document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='fa'?'rtl':'ltr';
   $('#langLbl').textContent=S.lang==='fa'?'فارسی':'English';
   $$('[data-i18n]').forEach(el=>{el.textContent=t(el.dataset.i18n)});
-  $$('[data-i18n-ph]').forEach(el=>{el.placeholder=t(el.dataset.i18nPh)});
   localStorage.fx_lang=S.lang;
   updateServerBadge();
   renderHelp();renderAll();
@@ -678,7 +677,7 @@ async function setTab(name){
   requestAnimationFrame(moveNavRing);
   if(name==='chats'&&S.sel)await loadDialogs();
   if(name==='cards'&&S.online)await refreshCards();
-  if(name==='tasks'&&S.online)await refreshTasks();
+  if(name==='tasks'&&S.online)await refreshCards();
   if(name==='activity'&&S.online)await refreshActivity();
   renderAll();
 }
@@ -694,7 +693,7 @@ function setActiveAccount(phone){
 function renderAccountSelectors(){
   const opts=!S.accounts.length
     ? `<option value="">${esc(t('noAcc'))}</option>`
-    : S.accounts.map(a=>`<option value="${esc(a.phone)}" ${S.sel===a.phone?'selected':''}>${esc(a.name||a.phone)} (+${esc(a.phone)})</option>`).join('');
+    : S.accounts.map(a=>`<option value="${esc(a.phone)}" ${S.sel===a.phone?'selected':''}>${esc(a.name||a.phone)} ${a.kicked?'('+t('kickedTag')+')':''}</option>`).join('');
   for(const selId of['dlgAcctSel','cardAcctSel']){
     const el=$('#'+selId);
     if(el){el.innerHTML=opts;el.value=S.sel||'';el.disabled=!S.accounts.length}
@@ -702,28 +701,36 @@ function renderAccountSelectors(){
 }
 
 /* ─── accounts ─── */
-function jobsOf(phone){return S.cards.filter(c=>c.phone===phone&&c.running).length}
 function renderAccounts(){
   const box=$('#acctList');
-  if(!S.accounts.length){box.innerHTML=`<div class="empty">${t('noAcc')}</div>`;
-    $('#acctName').textContent='—';$('#chatsOf').textContent='';return}
+  if(!S.accounts.length){
+    box.innerHTML=`<div class="empty">${t('noAcc')}</div>`;
+    $('#acctName').textContent='—';$('#chatsOf').textContent='';
+    return;
+  }
   box.innerHTML=S.accounts.map(a=>{
-    const j=jobsOf(a.phone),sel=S.sel===a.phone;
-    return `<div class="acctCard"><div class="avatar">${esc((a.name||a.phone||'?')[0]||'?')}</div>
-    <div class="inf"><div class="nm">${esc(a.name||a.phone)}
-      <span class="jobs"><i></i>${j} ${t('activeJobs')}</span></div>
-      <div class="ph">+${esc(a.phone)}</div></div>
-    <span class="badgeAct ${sel?'on':''}">${sel?'✓ '+t('inUse'):t('active')}</span>
-    <button class="btn" data-use="${esc(a.phone)}" style="padding:7px 12px;font-size:12px">${sel?'':'✓'}</button>
-    <button class="trash" data-delacc="${esc(a.phone)}">🗑</button></div>`}).join('');
+    const sel=S.sel===a.phone;
+    const kicked=!!a.kicked;
+    return `<div class="acctCard ${kicked?'kicked':''}">
+      <div class="avatar">${esc((a.name||a.phone||'?')[0]||'?')}</div>
+      <div class="inf">
+        <div class="nm">${esc(a.name||a.phone)}</div>
+        ${kicked?`<span class="badgeAct kicked">🚫 ${t('kickedTag')}</span>`
+                :(sel?`<span class="badgeAct on">✓ ${t('activeAccTag')}</span>`:'')}
+      </div>
+      <button class="icAct ${sel&&!kicked?'on':''}" data-use="${esc(a.phone)}" title="${t('activeAccTag')}">✓</button>
+      <button class="icAct del" data-delacc="${esc(a.phone)}" title="${t('del')}">🗑</button>
+    </div>`}).join('');
   const cur=S.accounts.find(a=>a.phone===S.sel);
   $('#acctName').textContent=cur?(cur.name||cur.phone):'—';
-  $('#chatsOf').textContent=S.sel?('+'+S.sel):'';
+  $('#chatsOf').textContent=cur?(cur.name||cur.phone):'';
 }
 function renderAcctMenu(){
   const m=$('#acctMenu');
   m.innerHTML=S.accounts.length?S.accounts.map(a=>`<div class="mi" data-pick="${esc(a.phone)}">
-    <b>${esc(a.name||a.phone)}</b><span class="kbadge" style="direction:ltr">+${esc(a.phone)}</span></div>`).join('')
+    <b>${esc(a.name||a.phone)}</b>
+    <span class="kbadge">${a.kicked?t('kickedTag'):(S.sel===a.phone?'✓ '+t('activeAccTag'):'')}</span>
+  </div>`).join('')
     :`<div class="mi">${t('noAcc')}</div>`;
 }
 async function refreshAccounts(){
@@ -731,7 +738,10 @@ async function refreshAccounts(){
     const j=await apiGet('accounts');
     S.online=true;updateServerBadge();
     S.accounts=(j.accounts||[]).map(a=>({...a,phone:String(a.phone||'').replace(/^\+/,'')}));
-    if(!S.sel&&S.accounts.length)S.sel=S.accounts[0].phone;
+    if(!S.sel&&S.accounts.length){
+      const firstValid=S.accounts.find(a=>!a.kicked)||S.accounts[0];
+      S.sel=firstValid.phone;
+    }
     if(S.sel&&!S.accounts.some(a=>a.phone===S.sel))S.sel=S.accounts[0]?.phone||null;
   }catch(e){
     S.accounts=[];S.sel=null;
@@ -744,12 +754,29 @@ function bindAccounts(){
   $('#cardAcctSel').onchange=e=>setActiveAccount(e.target.value);
   $('#acctList').onclick=async e=>{
     const use=e.target.closest('[data-use]');
-    if(use){setActiveAccount(use.dataset.use);toast('✓ '+use.dataset.use);return}
+    if(use){
+      const ph=use.dataset.use;
+      const acc=S.accounts.find(a=>a.phone===ph);
+      if(acc?.kicked){toast(t('kickedTag'));return}
+      setActiveAccount(ph);
+      toast('✓ '+(acc?.name||ph));
+      return;
+    }
     const del=e.target.closest('[data-delacc]');
-    if(del){const ph=del.dataset.delacc;
-      if(await confirmQ(t('exitQ','+'+ph))){
-        try{await api('remove_account',{phone:ph});if(S.sel===ph)S.sel=null;await refreshAccounts();toast(t('loggedOut'))}
-        catch(err){toast(err.message)}}}
+    if(del){
+      const ph=del.dataset.delacc;
+      const acc=S.accounts.find(a=>a.phone===ph);
+      if(await confirmDeleteModal(t('exitQ',acc?.name||ph))){
+        try{
+          await api('remove_account',{phone:ph});
+          Object.keys(S.edit).forEach(k=>{if((S.edit[k]?.phone)===ph)delete S.edit[k]});
+          if(S.sel===ph)S.sel=null;
+          await refreshAccounts();
+          await refreshCards();
+          toast(t('loggedOut'));
+        }catch(err){toast(err.message)}
+      }
+    }
   };
   $('#btnAcct').onclick=e=>{if(e.target.closest('.mi'))return;$('#acctMenu').classList.toggle('open')};
   $('#acctMenu').onclick=e=>{const mi=e.target.closest('[data-pick]');
@@ -758,38 +785,52 @@ function bindAccounts(){
     if(!e.target.closest('#btnAcct'))$('#acctMenu').classList.remove('open');
     if(!e.target.closest('#btnLang'))$('#langMenu').classList.remove('open');});
   $('#btnAcctRef').onclick=refreshAccounts;
-  $('#ccBtn').onclick=()=>{openModal(`<div class="msgItem">${CCS.map(c=>`<div class="mi" data-cc="${c.cc}" style="padding:11px 6px;cursor:pointer">${c.fl} ${c.cc} — ${S.lang==='fa'?c.fa:c.en}</div>`).join('')}</div>`);
-    $$('#modalBox [data-cc]').forEach(el=>el.onclick=()=>{S.cc=CCS.find(c=>c.cc===el.dataset.cc);
-      $('#ccFlag').textContent=S.cc.fl;$('#ccCode').textContent='+'+S.cc.cc;closeModal()})};
   $('#btnSendCode').onclick=async()=>{
-    const ph=$('#phoneInp').value.trim();if(!ph){toast(t('phoneLbl'));return}
-    try{const j=await api('request_code',{phone:ph,cc:S.cc.cc});
+    const ph=$('#phoneInp').value.trim();
+    if(!ph){toast(t('phoneLbl'));return}
+    try{
+      const j=await api('request_code',{phone:ph});
       S.pending=String(j.phone||ph).replace(/^\+/,'');
       $('#codeRow').classList.remove('hidden');
-      $('#codeHint').textContent=t('codeSent','+'+S.pending);$('#codeHint').classList.remove('hidden');
-      $('#codeHint').style.color='var(--ok)';toast(t('codeSent','+'+S.pending))}
-    catch(e){toast(e.message)}};
+      $('#codeHint').textContent=t('codeSent','+'+S.pending);
+      $('#codeHint').classList.remove('hidden');
+      $('#codeHint').style.color='var(--ok)';
+      toast(t('codeSent','+'+S.pending));
+    }catch(e){toast(e.message)}
+  };
   $('#btnVerify').onclick=async()=>{
     const code=$('#codeInp').value.trim();
     if(!S.pending){toast(t('sendCode'));return}
-    try{const j=await api('verify',{phone:S.pending,code});
+    try{
+      const j=await api('verify',{phone:S.pending,code});
       const loggedPhone=String(j.phone||S.pending).replace(/^\+/,'');
       S.pending=null;$('#codeRow').classList.add('hidden');$('#codeHint').classList.add('hidden');
       $('#phoneInp').value='';$('#codeInp').value='';
-      await refreshAccounts();S.sel=loggedPhone;renderAll();toast('✓ '+(j.name||loggedPhone))}
-    catch(e){toast(e.message)}};
+      await refreshAccounts();S.sel=loggedPhone;renderAll();toast('✓ '+(j.name||loggedPhone));
+    }catch(e){toast(e.message)}
+  };
   $('#btnExit').onclick=async()=>{
     if(!S.sel){toast(t('needAcc'));return}
-    if(await confirmQ(t('exitQ','+'+S.sel))){
-      try{await api('remove_account',{phone:S.sel});S.sel=null;await refreshAccounts();toast(t('loggedOut'))}
-      catch(e){toast(e.message)}}};
+    const cur=S.accounts.find(a=>a.phone===S.sel);
+    if(await confirmDeleteModal(t('exitQ',cur?.name||S.sel))){
+      try{
+        await api('remove_account',{phone:S.sel});
+        S.sel=null;await refreshAccounts();await refreshCards();toast(t('loggedOut'));
+      }catch(e){toast(e.message)}
+    }
+  };
   $('#btnStatus').onclick=()=>{if(S.online)toast(t('statusReal',{N:S.accounts.length}));
     else toast(t('offlineToast'))};
 }
 
-/* ─── dialogs / pickers ─── */
+/* ─── dialogs / create card from chat ─── */
 async function loadDialogs(){
   if(!S.sel){S.dialogs=[];renderChats();return}
+  const cur=S.accounts.find(a=>a.phone===S.sel);
+  if(cur?.kicked){
+    $('#dlgList').innerHTML=`<div class="empty" style="color:var(--acc)">🚫 ${t('kickedTag')}</div>`;
+    return;
+  }
   $('#dlgList').innerHTML='<div class="empty">…</div>';
   try{
     const j=await apiGet('dialogs?phone='+encodeURIComponent(S.sel));
@@ -798,6 +839,7 @@ async function loadDialogs(){
   }catch(e){
     S.dialogs=[];
     if(!e.offline)toast(e.message);
+    await refreshAccounts();
   }
   renderChats();
 }
@@ -811,9 +853,14 @@ function renderChats(){
   $('#dlgList').innerHTML=list.length?list.map(d=>{
     const k=d.kind==='private'?t('priv'):t('group');
     const m=d.members?fmt(d.members)+' '+t('members'):String(d.id||'');
-    return `<div class="dlg" data-did="${esc(d.id)}" data-dtitle="${esc(d.title)}" data-dkind="${esc(d.kind)}">
-      <div class="inf"><div class="t1">${esc(d.title||'—')}</div>
-      <div class="t2">${esc(m)}</div></div><span class="kbadge">${k}</span></div>`}).join('')
+    return `<div class="dlg">
+      <div class="inf">
+        <div class="t1">${esc(d.title||'—')}</div>
+        <div class="t2">${esc(m)}</div>
+      </div>
+      <span class="kbadge">${k}</span>
+      <button class="plusAdd" data-addchat="${esc(d.id)}" data-chattitle="${esc(d.title||'—')}" title="ساخت کارت">＋</button>
+    </div>`}).join('')
     :`<div class="empty">${t('pickAccFirst')}</div>`;
 }
 function bindChats(){
@@ -825,230 +872,283 @@ function bindChats(){
   };
   $('#dlgSearch').oninput=renderChats;
   $('#btnDlgRef').onclick=loadDialogs;
-  $('#pickerX').onclick=()=>{S.picker=null;$('#pickerBanner').classList.add('hidden')};
   $('#dlgList').onclick=async e=>{
-    const el=e.target.closest('.dlg');if(!el)return;
-    const id=el.dataset.did,title=el.dataset.dtitle;
-    if(S.picker?.mode==='dest'){
-      const d=S.edit[S.picker.cid];if(d){d.dest_id=id;d.dest_title=title}
-      S.picker=null;$('#pickerBanner').classList.add('hidden');await setTab('cards');toast('✓ '+title);return}
-    if(S.picker?.mode==='src'){
-      try{const j=await api('messages',{phone:S.sel,chat_id:id});
-        const msgs=j.messages||[];
-        if(!msgs.length){toast(t('noMsgs'));return}
-        openModal(`<div class="msgItem" style="text-align:center;font-weight:800">${esc(title)}</div>`+
-          msgs.map(m=>`<div class="msgItem"><div class="l1"><span>#${esc(m.id)} ${m.out?'↑':''}</span><span>${esc(String(m.date||'').slice(11))}</span></div>
-          <div class="tx">${esc(m.text)}</div>
-          <div class="sel"><button class="btn acc" data-mid="${esc(m.id)}" style="width:100%;justify-content:center">✓ ${t('pickMsg')}</button></div></div>`).join(''));
-        $$('#modalBox [data-mid]').forEach(b=>b.onclick=async()=>{
-          const d=S.edit[S.picker.cid];if(d){d.src_link=(j.link_base||'')+b.dataset.mid;d.preview={id:b.dataset.mid,text:''}}
-          S.picker=null;$('#pickerBanner').classList.add('hidden');closeModal();await setTab('cards');toast(t('linkSet'))})}
-      catch(err){toast(err.message)}}
+    const addBtn=e.target.closest('[data-addchat]');
+    if(!addBtn)return;
+    if(!S.sel){toast(t('needAcc'));return}
+    const destId=addBtn.dataset.addchat;
+    const destTitle=addBtn.dataset.chattitle;
+    const id='tmp'+(++S.tmp);
+    S.edit[id]={
+      id,
+      type:'send',
+      phone:S.sel,
+      name:destTitle,
+      dest_id:destId,
+      dest_title:destTitle,
+      src_link:'',
+      src_title:'',
+      interval_sec:3,
+      text:'',
+      _new:true
+    };
+    toast(t('cardCreated',destTitle));
+    await setTab('cards');
+    const el=$(`[data-cardbox="${id}"]`);
+    if(el)el.scrollIntoView({block:'center',behavior:'smooth'});
   };
 }
 
-/* ─── cards ─── */
+/* ─── cards (filtered by active account S.sel) ─── */
 function draftOf(c){
   const d=S.edit[c.id];
   return d?{...c,...d}:JSON.parse(JSON.stringify(c));
 }
-function newDraft(){
-  const id='tmp'+(++S.tmp);
-  S.edit[id]={id,type:'forward',phone:S.sel||'',name:'',src_link:'',dest_id:null,dest_title:'',
-              rate:0.33,text:'',reply:'',_new:true};
-  return id;
+function getAccountCards(){
+  const ph=S.sel||'';
+  const srvCards=S.cards.filter(c=>c.phone===ph);
+  const draftOnlyIds=Object.keys(S.edit).filter(id=>!srvCards.some(c=>c.id===id) && (S.edit[id]?.phone===ph));
+  return [...draftOnlyIds,...srvCards.map(c=>c.id)];
 }
 function renderCards(){
-  const run=S.cards.filter(c=>c.running).length;
-  const fw=S.cards.reduce((s,c)=>s+(c.type==='forward'?c.total||0:0),0);
+  const accCards=S.cards.filter(c=>c.phone===(S.sel||''));
+  const run=accCards.filter(c=>c.running).length;
+  const fw=accCards.reduce((s,c)=>s+(c.type==='forward'?c.total||0:0),0);
   $('#chipRun').innerHTML=run+' <i></i>';$('#chipRun').style.display=run?'':'none';
   $('#chipFwd').textContent=fmt(fw)+' '+t('total');
-  const ids=[...new Set([...Object.keys(S.edit),...S.cards.map(c=>c.id)])];
+  const ids=getAccountCards();
   if(!ids.length){$('#cardList').innerHTML=`<div class="empty">${t('noCards')}</div>`;return}
   $('#cardList').innerHTML=ids.map(id=>{
     const srv=S.cards.find(c=>c.id===id);
     const d=srv?draftOf(srv):{...S.edit[id]};
-    return cardHTML(id,d,!!srv)}).join('');
+    return cardHTML(id,d)}).join('');
 }
-function cardHTML(id,d,onSrv){
+function cardHTML(id,d){
   const run=!!d.running;
+  const sec=Math.max(1,Number(d.interval_sec||3));
   const types=TYPES.map(ty=>{
-    const nm=t('type'+{send:'Send',forward:'Fwd',keeper:'Keeper',responder:'Resp',react:'React',privacy:'Priv'}[ty]);
-    const dis=(ty==='react'||ty==='privacy')?'style="opacity:.45"':'';
-    return `<button class="type ${d.type===ty?'sel':''}" data-ty="${ty}" data-cid="${id}" ${dis}>${nm}</button>`}).join('');
+    const nm=ty==='forward'?t('typeFwd'):t('typeSend');
+    return `<button class="type ${d.type===ty?'sel':''}" data-ty="${ty}" data-cid="${id}">${nm}</button>`}).join('');
+
   let body='';
   if(d.type==='forward'){
+    let verifyBadge='';
+    if(d._verifying){
+      verifyBadge=`<div class="msgBadge">${t('verifyingLink')}</div>`;
+    }else if(d._linkErr){
+      verifyBadge=`<div class="msgBadge err">⚠ ${esc(d._linkErr)}</div>`;
+    }else if(d.src_title && d.msg_id){
+      verifyBadge=`<div class="msgBadge"><b>✓</b> ${esc(t('msgVerified',d.msg_id,d.src_title))}</div>`;
+    }
     body=`<label class="slabel">${t('srcLink')}</label>
-      <div class="linkRow"><input class="input" data-f="src_link" data-cid="${id}" value="${esc(d.src_link||'')}" placeholder="https://splus.ir/c/…/…">
-      <button class="btn" data-resolve="${id}" title="✓">↗</button></div>
-      ${d.preview?`<span class="msgBadge"><b>#${esc(d.preview.id)} ✓</b> ${esc(d.preview.text||'')} ${d.preview.media?'· '+esc(d.preview.media):''}</span>`:''}
-      <button class="btn" data-pickmsg="${id}" style="margin-top:10px">💬 ${t('chooseMsg')}</button>
-      ${rateHTML(id,d)}`;
-  }else if(d.type==='send'){
-    body=`<label class="slabel">${t('dest')}</label>
-      <button class="btn" data-pickdest="${id}">💬 ${t('pickDest')}</button>
-      ${d.dest_title?`<span class="msgBadge"><b>✓</b> ${esc(d.dest_title)}</span>`:''}
-      <label class="slabel">${t('msgText')}</label>
-      <textarea class="input" data-f="text" data-cid="${id}">${esc(d.text||'')}</textarea>${rateHTML(id,d)}`;
-  }else if(d.type==='responder'){
-    body=`<label class="slabel">${t('dest')}</label>
-      <button class="btn" data-pickdest="${id}">💬 ${t('pickDest')}</button>
-      ${d.dest_title?`<span class="msgBadge"><b>✓</b> ${esc(d.dest_title)}</span>`:''}
-      <label class="slabel">${t('replyText')}</label>
-      <input class="input" data-f="reply" data-cid="${id}" value="${esc(d.reply||'')}">
-      <div class="rateHint">${t('respNote')}</div>`;
-  }else if(d.type==='keeper'){
-    body=`<div class="rateHint" style="margin-top:14px">🛡 ${t('keeperNote')}</div>`;
+      <div class="linkRow">
+        <input class="input" data-f="src_link" data-cid="${id}" value="${esc(d.src_link||'')}" placeholder="https://splus.ir/c/…/…">
+      </div>
+      ${verifyBadge}
+      ${rateHTML(id,sec,'forward')}`;
   }else{
-    body=`<div class="rateHint" style="margin-top:14px;color:var(--warn)">⚠ ${t('naType')}</div>`;
+    body=`<label class="slabel">${t('msgText')}</label>
+      <textarea class="input" data-f="text" data-cid="${id}" placeholder="متن پیام برای ارسال…">${esc(d.text||'')}</textarea>
+      ${rateHTML(id,sec,'send')}`;
   }
-  const st=d.type==='forward'?`<span>⇄ <b>${fmt(d.total)}</b> ${t('total')}</span>`:d.type==='send'?`<span>✉ <b>${fmt(d.total)}</b> ${t('sent')}</span>`:'';
-  return `<div class="card" style="margin-top:12px;border-color:${run?'var(--bord2)':'var(--bord)'};${run?'box-shadow:inset 0 0 30px rgba(255,80,90,.06)':''}">
-    <input class="input" data-f="name" data-cid="${id}" value="${esc(d.name||'')}" placeholder="${d._new?t('newCard'):t('card')}" style="font-weight:800">
-    <div class="strow">${run?`<span class="live"><i></i>${t('running')}</span>`:`<span class="offd"></span><span>${t('stopped')}</span>`}
-      ${st}${d.type==='forward'?`<span>⇄</span>`:''}
+
+  const st=d.type==='forward'
+    ?`<span>⇄ <b>${fmt(d.total)}</b> ${t('total')}</span>`
+    :`<span>✉ <b>${fmt(d.total)}</b> ${t('sent')}</span>`;
+
+  return `<div class="card" data-cardbox="${id}" style="margin-top:12px;border-color:${run?'var(--bord2)':'var(--bord)'};${run?'box-shadow:inset 0 0 30px rgba(255,80,90,.06)':''}">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <div style="font-size:16.5px;font-weight:800;color:var(--txt)">💬 ${esc(d.dest_title||d.name||'—')}</div>
+      <button class="btn x" data-del="${id}" style="padding:6px 11px">✕</button>
+    </div>
+    <div class="strow">
+      ${run?`<span class="live"><i></i>${t('running')}</span>`:`<span class="offd"></span><span>${t('stopped')}</span>`}
+      ${st}
       ${d.errors?`<span class="err">${d.errors} ${t('errors')}</span>`:''}
-      ${d.last_ts?`<span style="direction:ltr">${tstr(d.last_ts)}</span>`:''}</div>
+      ${d.last_ts?`<span style="direction:ltr">${tstr(d.last_ts)}</span>`:''}
+    </div>
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <button class="btn stop" data-start="${id}" ${run?'style="opacity:.5"':''}>▶ ${t('start')}</button>
+      <button class="btn stop" data-stop="${id}" ${!run?'style="opacity:.5"':''}>▢ ${t('stop')}</button>
       <button class="btn acc" data-save="${id}">✓ ${t('apply')}</button>
-      ${run?`<button class="btn stop" data-stop="${id}">▢ ${t('stop')}</button>`
-           :`<button class="btn stop" data-start="${id}">▶ ${t('start')}</button>`}
-      <button class="btn x" data-del="${id}">✕</button></div>
+    </div>
     <label class="slabel">${t('workType')}</label>
-    <div class="typeRow">${types}</div>${body}</div>`;
+    <div class="typeRow">${types}</div>
+    ${body}
+  </div>`;
 }
-function rateHTML(id,d){
-  const x=Math.round(1/Math.max(.05,d.rate||0.33)*10)/10;
-  return `<div class="rateRow"><button class="pm" data-rate="-" data-cid="${id}">−</button>
-    <div class="mid"><b>${d.rate}</b><span>${t('rateFwd')}</span></div>
-    <button class="pm" data-rate="+" data-cid="${id}">+</button></div>
-    <div class="rateHint">${t('rateHint',x)}</div>`;
+function rateHTML(id,sec,ty){
+  const hint=ty==='forward'?t('rateHintFwd',sec):t('rateHintSend',sec);
+  return `<div class="rateRow">
+    <button class="pm" data-rate="-" data-cid="${id}">−</button>
+    <div class="mid"><b>${sec}</b><span>${t('secUnit')}</span></div>
+    <button class="pm" data-rate="+" data-cid="${id}">+</button>
+  </div>
+  <div class="rateHint">${hint}</div>`;
 }
+
+let linkCheckTimers={};
+function scheduleAutoLinkVerify(cid){
+  clearTimeout(linkCheckTimers[cid]);
+  linkCheckTimers[cid]=setTimeout(async()=>{
+    const srv=S.cards.find(c=>c.id===cid);
+    const d=S.edit[cid]||(srv?{...srv}:null);
+    if(!d||d.type!=='forward')return;
+    const link=(d.src_link||'').trim();
+    if(!link){
+      d.src_title='';d.msg_id=null;d._linkErr='';d._verifying=false;
+      renderCards();return;
+    }
+    d._verifying=true;d._linkErr='';renderCards();
+    try{
+      const j=await api('resolve_link',{phone:d.phone||S.sel,link});
+      d._verifying=false;
+      d._linkErr='';
+      d.msg_id=j.msg?.id;
+      d.src_title=j.msg?.chat_title||j.msg?.chat_id||'';
+      renderCards();
+    }catch(err){
+      d._verifying=false;
+      d.src_title='';
+      d.msg_id=null;
+      d._linkErr=err.message;
+      renderCards();
+    }
+  },600);
+}
+
 function bindCards(){
-  $('#btnAddCard').onclick=()=>{
-    if(!S.online){toast(t('offlineToast'));return}
-    if(!S.sel&&!S.accounts.length){toast(t('needAcc'));return}
-    const id=newDraft();renderCards();
-    const el=$(`[data-f="name"][data-cid="${id}"]`);if(el)el.scrollIntoView({block:'center',behavior:'smooth'});
-  };
   $('#btnCardRef').onclick=refreshCards;
   $('#cardList').oninput=e=>{
     const f=e.target.dataset.f,cid=e.target.dataset.cid;if(!f||!cid)return;
     const d=S.edit[cid]||(S.edit[cid]={...(S.cards.find(c=>c.id===cid)||{})});
-    d[f]=e.target.value;};
+    d[f]=e.target.value;
+    if(f==='src_link')scheduleAutoLinkVerify(cid);
+  };
   $('#cardList').onclick=async e=>{
     const b=q=>e.target.closest(q);let el;
     if(el=b('[data-ty]')){
       const ty=el.dataset.ty,cid=el.dataset.cid;
-      if(ty==='react'||ty==='privacy'){toast(t('naType'));return}
-      const d=S.edit[cid]||(S.edit[cid]={...(S.cards.find(c=>c.id===cid)||{})});d.type=ty;
-      if((ty==='send'||ty==='responder')&&!d.phone)d.phone=S.sel||'';
-      renderCards();return}
+      const d=S.edit[cid]||(S.edit[cid]={...(S.cards.find(c=>c.id===cid)||{})});
+      d.type=ty;
+      renderCards();
+      if(ty==='forward'&&d.src_link)scheduleAutoLinkVerify(cid);
+      return;
+    }
     if(el=b('[data-rate]')){
-      const d=S.edit[el.dataset.cid]||(S.edit[el.dataset.cid]={...(S.cards.find(c=>c.id===el.dataset.cid)||{})});
-      let i=RATES.indexOf(d.rate||0.33);if(i<0)i=RATES.findIndex(x=>x>(d.rate||0.33))||4;
-      i=Math.min(RATES.length-1,Math.max(0,i+(el.dataset.rate==='+'?1:-1)));
-      d.rate=RATES[i];renderCards();return}
-    if(el=b('[data-resolve]')){
-      const cid=el.dataset.resolve,d=S.edit[cid]||(S.edit[cid]={...(S.cards.find(c=>c.id===cid)||{})});
-      if(!d.src_link){toast(t('needLink'));return}
-      try{const j=await api('resolve_link',{phone:d.phone||S.sel,link:d.src_link});
-        d.preview={id:(d.src_link.match(/\/(\d+)\/?$/)||[])[1]||'?',text:((j.msg?.text)||'').slice(0,40),media:j.msg?.media};
-        renderCards()}catch(err){toast(err.message)}return}
-    if(el=b('[data-pickmsg]')){
-      S.picker={mode:'src',cid:el.dataset.pickmsg};
-      $('#pickerTxt').textContent=t('srcPick',(S.edit[el.dataset.pickmsg]?.name)||'…');
-      $('#pickerBanner').classList.remove('hidden');await setTab('chats');return}
-    if(el=b('[data-pickdest]')){
-      S.picker={mode:'dest',cid:el.dataset.pickdest};
-      $('#pickerTxt').textContent=t('destPick',(S.edit[el.dataset.pickdest]?.name)||'…');
-      $('#pickerBanner').classList.remove('hidden');await setTab('chats');return}
+      const cid=el.dataset.cid;
+      const d=S.edit[cid]||(S.edit[cid]={...(S.cards.find(c=>c.id===cid)||{})});
+      const curSec=Math.max(1,Number(d.interval_sec||3));
+      const nextSec=el.dataset.rate==='+'?curSec+1:Math.max(1,curSec-1);
+      d.interval_sec=nextSec;
+      renderCards();
+      return;
+    }
     if(el=b('[data-save]')){await saveCard(el.dataset.save);return}
     if(el=b('[data-start]')){
       const cid=await ensureSaved(el.dataset.start);if(!cid)return;
       try{await api('card_start',{id:cid});await refreshCards();toast(t('started'))}catch(err){toast(err.message)}return}
     if(el=b('[data-stop]')){
-      try{await api('card_stop',{id:el.dataset.stop});await refreshCards();toast(t('stoppedT'))}catch(err){toast(err.message)}return}
+      const cid=el.dataset.stop;
+      if(cid.startsWith('tmp')){toast(t('stoppedT'));return}
+      try{await api('card_stop',{id:cid});await refreshCards();toast(t('stoppedT'))}catch(err){toast(err.message)}return}
     if(el=b('[data-del]')){
       const cid=el.dataset.del;
-      if(await confirmQ(t('delQ'))){
+      if(await confirmDeleteModal(t('delQ'))){
         if(!cid.startsWith('tmp')){try{await api('card_delete',{id:cid})}catch(err){toast(err.message)}}
-        delete S.edit[cid];await refreshCards()}return}
+        delete S.edit[cid];
+        await refreshCards();
+      }
+      return;
+    }
   };
 }
 async function ensureSaved(id){
   if(!id.startsWith('tmp'))return id;
-  const ok=await saveCard(id);return ok?id:null;
+  return await saveCard(id);
 }
 async function saveCard(id){
-  const d=S.edit[id];if(!d)return false;
+  const srv=S.cards.find(c=>c.id===id);
+  const d=S.edit[id]||(srv?{...srv}:null);
+  if(!d)return null;
   if(!d.phone&&S.sel)d.phone=S.sel;
-  if(!d.phone){toast(t('needAcc'));return false}
-  if(d.type==='forward'&&!d.src_link){toast(t('needLink'));return false}
-  if((d.type==='send'||d.type==='responder')&&!d.dest_id){toast(t('needDest'));return false}
-  if(d.type==='send'&&!d.text){toast(t('needText'));return false}
-  try{const j=await api('card_save',{id:d._new?'':id,name:d.name,type:d.type,phone:d.phone,
-      src_link:d.src_link,dest_id:d.dest_id,dest_title:d.dest_title,rate:d.rate,text:d.text,reply:d.reply});
-    delete S.edit[id];S.edit[j.card.id]={...j.card};
+  if(!d.phone){toast(t('needAcc'));return null}
+  if(d.type==='forward'&&!d.src_link){toast(t('needLink'));return null}
+  if(d.type==='send'&&!(d.text||'').trim()){toast(t('needText'));return null}
+  try{
+    const j=await api('card_save',{
+      id:d._new?'':id,
+      name:d.dest_title||d.name,
+      type:d.type,
+      phone:d.phone,
+      src_link:d.src_link,
+      src_title:d.src_title,
+      dest_id:d.dest_id,
+      dest_title:d.dest_title,
+      interval_sec:Math.max(1,Number(d.interval_sec||3)),
+      text:d.text
+    });
+    delete S.edit[id];
     const i=S.cards.findIndex(c=>c.id===j.card.id);
     if(i>=0)S.cards[i]=j.card;else S.cards.push(j.card);
-    toast(t('saved'));renderCards();return j.card.id}
-  catch(e){toast(e.message);return false}
+    const msg=j.changes&&j.changes.length?`${t('saved')} (${j.change_summary})`:t('saved');
+    toast(msg);
+    renderCards();renderTasks();
+    return j.card.id;
+  }catch(e){toast(e.message);return null}
 }
 async function refreshCards(){
   try{
     const j=await apiGet('cards');
     S.online=true;updateServerBadge();
     S.cards=j.cards||[];
-    const keep={};for(const c of S.cards)if(S.edit[c.id])keep[c.id]=S.edit[c.id];S.edit={...keep,...S.edit};
   }catch(e){
     S.cards=[];
     if(!e.offline)toast(e.message);
   }
-  renderCards();renderAccounts();
+  renderCards();renderTasks();renderAccounts();
 }
 
-/* ─── tasks ─── */
-async function refreshTasks(){
-  try{
-    const j=await apiGet('runs');
-    S.online=true;updateServerBadge();
-    S.runs=j.runs||[];
-  }catch(e){
-    S.runs=[];
-    if(!e.offline)toast(e.message);
-  }
-  renderTasks();
-}
+/* ─── tasks / statuses (ALL accounts) ─── */
 function renderTasks(){
   const box=$('#taskList');
-  const items=[];
-  for(const c of S.cards)items.push({k:'card',id:c.id,title:c.name||c.dest_title||'—',ty:c.type,
-    run:!!c.running,sent:c.total||0,total:null,err:c.errors||0});
-  for(const r of S.runs)items.push({k:'run',id:r.id,title:r.dest_title||r.mode,ty:r.mode,
-    run:!r.done&&!r.stopped,sent:r.sent,total:r.total,err:0});
-  if(!items.length){box.innerHTML=`<div class="empty">${t('noTasks')}</div>`;return}
-  box.innerHTML=items.map(it=>{
-    const nm=t('type'+{send:'Send',forward:'Fwd',keeper:'Keeper',responder:'Resp'}[it.ty])||it.ty;
-    const bar=it.total?`<div class="pbar"><i style="width:${Math.min(100,it.sent/it.total*100)}%"></i></div>`:'';
-    const st=it.run?`<span class="live" style="color:var(--acc)">● ${t('running')}</span>`:
-      (it.total&&it.sent>=it.total?t('done'):t('stopped'));
-    return `<div class="taskItem"><div class="l1">${typeIcon(it.ty)} ${esc(it.title)}
-      <span class="kind">${it.k==='card'?t('card'):t('run')} · ${nm}</span></div>
-      ${bar}<div class="l2"><span>${fmt(it.sent)} ${it.total?'/ '+fmt(it.total):''} ${it.err?'· <span class="err">'+it.err+' '+t('errors')+'</span>':''}</span>
-      <span style="display:inline-flex;gap:9px;align-items:center">${st}
-      ${it.k==='card'&&it.run?`<button class="btn stop" data-tstop="${esc(it.id)}" style="padding:6px 13px;font-size:12px">▢ ${t('stop')}</button>`:''}</span></div></div>`}).join('');
+  if(!S.cards.length){box.innerHTML=`<div class="empty">${t('noTasks')}</div>`;return}
+  box.innerHTML=S.cards.map(c=>{
+    const nm=c.type==='forward'?t('typeFwd'):t('typeSend');
+    const acc=S.accounts.find(a=>a.phone===c.phone);
+    const accName=acc?(acc.name||acc.phone):('+'+c.phone);
+    const sec=Math.max(1,Number(c.interval_sec||3));
+    const st=c.running
+      ?`<span class="live" style="color:var(--acc)">● ${t('running')}</span>`
+      :`<span>${t('stopped')}</span>`;
+    return `<div class="taskItem">
+      <div class="l1">${typeIcon(c.type)} ${esc(c.dest_title||c.name||'—')}
+        <span class="kind">${nm} · هر ${sec} ${t('secUnit')}</span>
+      </div>
+      <div class="submeta">👤 ${esc(accName)}</div>
+      <div class="l2">
+        <span>${fmt(c.total||0)} ${c.type==='forward'?t('total'):t('sent')} ${c.errors?'· <span class="err">'+c.errors+' '+t('errors')+'</span>':''}</span>
+        <span style="display:inline-flex;gap:9px;align-items:center">${st}
+          ${c.running?`<button class="btn stop" data-tstop="${esc(c.id)}" style="padding:6px 13px;font-size:12px">▢ ${t('stop')}</button>`:''}
+        </span>
+      </div>
+    </div>`}).join('');
   box.querySelectorAll('[data-tstop]').forEach(b=>b.onclick=async()=>{
     try{await api('card_stop',{id:b.dataset.tstop});await refreshCards();toast(t('stoppedT'))}catch(e){toast(e.message)}});
 }
 
-/* ─── activity ─── */
+/* ─── activity (ALL accounts) ─── */
 function renderActivity(){
   const box=$('#actList');
   if(!S.activity.length){box.innerHTML=`<div class="empty">${t('noAct')}</div>`;return}
-  box.innerHTML=S.activity.map(a=>`<div class="actItem">
-    <div class="l1"><b>${esc((a.text||'').split('—')[0]||a.text)}</b><span class="tm">${tdate(a.t)}</span></div>
-    <div class="l2">${esc((a.text||'').split('—').slice(1).join('—')||'')}</div></div>`).join('');
+  box.innerHTML=S.activity.map(a=>{
+    const parts=(a.text||'').split('—');
+    const head=parts[0]||a.text;
+    const body=parts.slice(1).join('—');
+    return `<div class="actItem">
+      <div class="l1"><b>${esc(head)}</b><span class="tm">${tdate(a.t)}</span></div>
+      ${body?`<div class="l2">${esc(body)}</div>`:''}
+    </div>`}).join('');
 }
 async function refreshActivity(){
   try{
@@ -1093,11 +1193,12 @@ async function init(){
   }
   await setTab('accounts');
   requestAnimationFrame(moveNavRing);
-  setInterval(()=>{
+  setInterval(async()=>{
     if(document.hidden||!S.online)return;
-    if(S.tab==='cards')refreshCards();
-    if(S.tab==='tasks')refreshTasks();
-    if(S.tab==='activity')refreshActivity();
+    if(S.tab==='accounts')await refreshAccounts();
+    if(S.tab==='cards')await refreshCards();
+    if(S.tab==='tasks')await refreshCards();
+    if(S.tab==='activity')await refreshActivity();
   },3000);
 }
 init();
