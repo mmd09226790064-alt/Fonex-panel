@@ -1,0 +1,13 @@
+splusthon
+aiohttp
+aiosignal
+aiohappyeyeballs
+frozenlist
+multidict
+propcache
+yarl
+pyaes
+pyasn1
+rsa
+typing_extensions
+idna
