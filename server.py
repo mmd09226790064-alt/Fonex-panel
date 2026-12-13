@@ -25,7 +25,7 @@ if os.path.isdir(VENDOR_DIR) and VENDOR_DIR not in sys.path:
 from splusthon import SoroushClient
 from splusthon.sessions import StringSession
 
-API_VERSION = "fonex-1.3"
+API_VERSION = "fonex-1.4"
 
 state_lock = threading.Lock()
 pending_logins = {}   # phone -> {"client": SoroushClient, "phone_code_hash": str, "created_at": float}
@@ -55,15 +55,21 @@ def save_json(path, data):
     os.replace(tmp_path, path)
 
 
-def normalize_phone(raw_phone, cc="98"):
-    digits = re.sub(r"\D", "", str(raw_phone or ""))
-    cc_digits = re.sub(r"\D", "", str(cc or "98")) or "98"
+def normalize_phone(raw_phone, cc=None):
+    """
+    فقط رقم‌ها را نگه می‌دارد تا هر کد کشوری که خودتان وارد می‌کنید دست‌نخورده بماند.
+    اگر cc داده شده باشد و شماره با آن شروع نشده باشد، فقط در صورت درخواست صریح اعمال می‌شود.
+    """
+    digits = re.sub(r"\D", "", str(raw_phone or "").strip())
     if digits.startswith("00"):
         digits = digits[2:]
-    if digits.startswith("0"):
-        digits = cc_digits + digits[1:]
-    elif not digits.startswith(cc_digits):
-        digits = cc_digits + digits
+    if cc:
+        cc_digits = re.sub(r"\D", "", str(cc).strip())
+        if cc_digits and not digits.startswith(cc_digits):
+            if digits.startswith("0"):
+                digits = cc_digits + digits[1:]
+            else:
+                digits = cc_digits + digits
     return digits
 
 
@@ -71,11 +77,51 @@ def add_activity(text):
     ts = now_ts()
     clock = datetime.fromtimestamp(ts).strftime("%H:%M:%S")
     full_text = f"{clock} {text}"
+    print(f"[ACTIVITY] {full_text}", flush=True)
     with state_lock:
         logs = load_json(ACTIVITY_FILE, [])
         logs.insert(0, {"id": uuid.uuid4().hex[:8], "t": ts, "text": full_text})
         logs = logs[:300]
         save_json(ACTIVITY_FILE, logs)
+
+
+def _call_send_code(client, phone_digits):
+    last_err = None
+    for candidate in ("+" + phone_digits, phone_digits):
+        try:
+            return client.send_code_request(candidate)
+        except TypeError as e:
+            last_err = e
+            continue
+        except Exception as e:
+            last_err = e
+            if candidate.startswith("+"):
+                continue
+            raise
+    raise last_err
+
+
+def _call_sign_in(client, phone_digits, code, phone_code_hash):
+    last_err = None
+    for candidate in ("+" + phone_digits, phone_digits):
+        try:
+            if phone_code_hash:
+                return client.sign_in(candidate, code, phone_code_hash=phone_code_hash)
+            return client.sign_in(candidate, code)
+        except TypeError:
+            try:
+                if phone_code_hash:
+                    return client.sign_in(phone=candidate, code=code, phone_code_hash=phone_code_hash)
+                return client.sign_in(phone=candidate, code=code)
+            except Exception as e2:
+                last_err = e2
+                continue
+        except Exception as e:
+            last_err = e
+            if candidate.startswith("+"):
+                continue
+            raise
+    raise last_err
 
 
 def get_client(phone_clean):
@@ -285,7 +331,6 @@ def stop_card_worker(card_id):
 
 
 def hydrate_on_boot():
-    # هیچ حساب یا کارت فیکی ساخته نمی‌شود؛ فقط کارت‌هایی که قبلاً روی دیسک با running=True ذخیره شده‌اند اگر لازم باشد بازیابی می‌شوند
     sessions = load_json(SESSIONS_FILE, {})
     for ph, acc in sessions.items():
         if isinstance(acc, dict) and acc.get("session"):
@@ -432,14 +477,16 @@ class FonexServerHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/api/request_code", "api/request_code"):
-            ph = normalize_phone(data.get("phone", ""), data.get("cc", "98"))
-            if not ph:
-                self._json(400, {"ok": False, "error": "شماره تلفن وارد نشده است."})
+            # ignore_cc=True به صورت پیش‌فرض تا هر شماره‌ای با کد کشور خودتان دقیقاً همان‌طور که زدید برود
+            cc = data.get("cc") if data.get("force_cc") else None
+            ph = normalize_phone(data.get("phone", ""), cc=cc)
+            if not ph or len(ph) < 7:
+                self._json(400, {"ok": False, "error": "شماره را همراه با کد کشور وارد کنید (مثلاً 989123456789)."})
                 return
             try:
                 client = SoroushClient(StringSession(""))
                 client.connect()
-                sent = client.send_code_request("+" + ph)
+                sent = _call_send_code(client, ph)
                 code_hash = getattr(sent, "phone_code_hash", "") or ""
                 with state_lock:
                     pending_logins[ph] = {
@@ -447,15 +494,16 @@ class FonexServerHandler(BaseHTTPRequestHandler):
                         "phone_code_hash": code_hash,
                         "created_at": now_ts(),
                     }
-                add_activity(f"📲 درخواست کد — +{ph}")
-                self._json(200, {"ok": True, "phone": ph})
+                add_activity(f"📲 درخواست کد — +{ph} (hash={bool(code_hash)})")
+                self._json(200, {"ok": True, "phone": ph, "phone_code_hash": code_hash})
             except Exception as e:
                 add_activity(f"⚠ خطای ارسال کد — +{ph} ({e})")
                 self._json(500, {"ok": False, "error": str(e)})
             return
 
         if path in ("/api/verify", "api/verify"):
-            ph = normalize_phone(data.get("phone", ""), data.get("cc", "98"))
+            cc = data.get("cc") if data.get("force_cc") else None
+            ph = normalize_phone(data.get("phone", ""), cc=cc)
             code = str(data.get("code") or "").strip()
             with state_lock:
                 pend = pending_logins.get(ph)
@@ -464,7 +512,7 @@ class FonexServerHandler(BaseHTTPRequestHandler):
                 return
             try:
                 client = pend["client"]
-                client.sign_in("+" + ph, code, phone_code_hash=pend["phone_code_hash"])
+                _call_sign_in(client, ph, code, pend["phone_code_hash"])
                 me = client.get_me()
                 sess_str = client.session.save()
                 full_name = " ".join(filter(None, [getattr(me, "first_name", ""), getattr(me, "last_name", "")])).strip() or getattr(me, "username", "") or ph
@@ -490,7 +538,7 @@ class FonexServerHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/api/remove_account", "api/remove_account"):
-            ph = normalize_phone(data.get("phone", ""), data.get("cc", "98"))
+            ph = normalize_phone(data.get("phone", ""))
             sessions = load_json(SESSIONS_FILE, {})
             if ph in sessions:
                 del sessions[ph]
@@ -626,7 +674,7 @@ def main():
     host = "0.0.0.0"
     port = int(os.environ.get("PORT", "3000"))
     srv = ThreadingHTTPServer((host, port), FonexServerHandler)
-    print(f"FonexServer listening on http://{host}:{port} (DATA_DIR={DATA_DIR})")
+    print(f"FonexServer listening on http://{host}:{port} (DATA_DIR={DATA_DIR})", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
