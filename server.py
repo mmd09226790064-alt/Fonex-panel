@@ -27,7 +27,7 @@ if os.path.isdir(VENDOR_DIR) and VENDOR_DIR not in sys.path:
 from splusthon import SoroushClient
 from splusthon.sessions import StringSession
 
-API_VERSION = "fonex-2.0"
+API_VERSION = "fonex-2.2-safe-seq"
 
 state_lock = threading.Lock()
 pending_logins = {}
@@ -96,7 +96,7 @@ def add_activity(text, detail=""):
     with state_lock:
         logs = load_json(ACTIVITY_FILE, [])
         logs.insert(0, {"id": uuid.uuid4().hex[:8], "t": ts, "text": full_text})
-        logs = logs[:350]
+        logs = logs[:400]
         save_json(ACTIVITY_FILE, logs)
 
 
@@ -140,7 +140,6 @@ def mark_account_kicked(phone, reason=""):
             add_activity(f"🚫 از اکانت اخراج شد — {lbl}", reason or "نشست حساب در سروش پلاس لغو یا منقضی شد")
     with state_lock:
         active_clients.pop(ph, None)
-    # متوقف کردن کارت‌های این حساب
     cards = get_cards_data()
     for c in cards:
         if normalize_phone(c.get("phone")) == ph and c.get("running"):
@@ -215,7 +214,6 @@ def get_client(phone_clean):
     try:
         client = SoroushClient(StringSession(acc["session"]))
         _connect_client(client)
-        # بررسی زنده بودن نشست
         me = call_maybe_async(client.get_me)
         if not me:
             mark_account_kicked(phone_clean, "عدم دریافت اطلاعات حساب")
@@ -278,7 +276,6 @@ def serialize_dialog(dlg):
 
 
 def find_chat_in_dialogs(client, peer_ref):
-    """در کل گفتگوهای اکانت می‌گردد و هم entity و هم عنوان گفتگو را برمی‌گرداند."""
     dialogs = call_maybe_async(client.get_dialogs, limit=300) or []
     ref_str = str(peer_ref).strip().lstrip("@").lower()
     ref_clean_num = ref_str.lstrip("-")
@@ -310,7 +307,6 @@ def find_chat_in_dialogs(client, peer_ref):
         if ref_str in candidates or ref_clean_num in num_cands or ref_clean_num_short in num_cands:
             return (ent or did), str(title)
 
-    # اگر در لیست دیالوگ‌ها مستقیم پیدا نشد، تلاش با get_entity
     s = str(peer_ref).strip()
     target = int(s) if s.lstrip("-").isdigit() else s
     ent = call_maybe_async(client.get_entity, target)
@@ -349,18 +345,85 @@ def update_card_state(card_id, patch_fn):
 def get_interval_seconds(card):
     sec = float(card.get("interval_sec") or 0)
     if sec >= 1:
-        return round(sec, 1)
-    rate = float(card.get("rate") or 0.33)
+        return round(sec, 2)
+    rate = float(card.get("rate") or 0)
     if rate > 0:
-        return max(1.0, round(1.0 / rate, 1))
+        return max(1.0, round(1.0 / rate, 2))
     return 3.0
+
+
+def _execute_single_action(card_id, card):
+    """اجرای دقیق یک پیام (ارسال پیام یا فوروارد) در این نوبت."""
+    phone = normalize_phone(card.get("phone", ""))
+    ctype = card.get("type", "send")
+    interval = get_interval_seconds(card)
+    acc_label = get_account_label(phone)
+    dest_label = card.get("dest_title") or str(card.get("dest_id") or "مقصد")
+
+    try:
+        client = get_client(phone)
+        if ctype == "forward":
+            src_chat, msg_id = parse_splus_link(card.get("src_link", ""))
+            if not src_chat or not msg_id:
+                raise ValueError("لینک پیام منبع نامعتبر است.")
+            dst_raw = card.get("dest_id")
+            if not dst_raw:
+                raise ValueError("مقصد کارت مشخص نیست.")
+            src_ent = resolve_entity_from_dialogs(client, src_chat)
+            dst_ent = resolve_entity_from_dialogs(client, dst_raw)
+            call_maybe_async(client.forward_messages, dst_ent, [msg_id], from_peer=src_ent)
+
+            update_card_state(card_id, lambda c: c.update({
+                "total": int(c.get("total") or 0) + 1,
+                "last_ts": now_ts(),
+            }))
+            add_activity(
+                f"⇄ فوروارد انجام شد — کارت «{card.get('name') or dest_label}»",
+                f"حساب: {acc_label} | مقصد: {dest_label} | پیام #{msg_id} از {card.get('src_title') or src_chat} | وقفه: {interval:g} ثانیه"
+            )
+
+        elif ctype == "send":
+            dst_raw = card.get("dest_id")
+            txt = str(card.get("text") or "")
+            if not dst_raw or not txt:
+                raise ValueError("مقصد یا متن پیام خالی است.")
+            dst_ent = resolve_entity_from_dialogs(client, dst_raw)
+            call_maybe_async(client.send_message, dst_ent, txt)
+
+            update_card_state(card_id, lambda c: c.update({
+                "total": int(c.get("total") or 0) + 1,
+                "last_ts": now_ts(),
+            }))
+            short_txt = txt if len(txt) <= 35 else txt[:35] + "…"
+            add_activity(
+                f"✉ ارسال پیام انجام شد — کارت «{card.get('name') or dest_label}»",
+                f"حساب: {acc_label} | مقصد: {dest_label} | متن: «{short_txt}» | وقفه: {interval:g} ثانیه"
+            )
+        else:
+            raise ValueError("نوع کار نامعتبر است.")
+        return True
+
+    except Exception as e:
+        if is_kicked_error(e):
+            mark_account_kicked(phone, str(e))
+            return False
+        update_card_state(card_id, lambda c: c.update({
+            "errors": int(c.get("errors") or 0) + 1,
+            "last_ts": now_ts(),
+        }))
+        add_activity(
+            f"⚠ خطا در ارسال — کارت «{card.get('name') or dest_label}»",
+            f"حساب: {acc_label} | مقصد: {dest_label} | نوع: {'فوروارد' if ctype == 'forward' else 'ارسال پیام'} | خطا: {e}"
+        )
+        return True
 
 
 def card_worker(card_id):
     """
-    حلقه تک‌نوبتی دقیق:
-    سر هر بازه زمانی (interval_sec)، دقیقاً یک‌بار ارسال پیام یا فوروارد انجام می‌شود
-    و تا رسیدن زمان نوبت بعدی صبر می‌کند.
+    حلقه کاملاً ایمن و پشت‌سرهم (بدون انباشت مترویی):
+    1) فقط یک پیام ارسال یا فوروارد می‌کند و منتظر اتمام آن می‌ماند.
+    2) بعد از اتمام، به اندازه دقیق interval_sec صبر می‌کند.
+    3) حتی اگر نت یا سروش کند/قطع باشد، هیچ پیام اضافی در صف جمع نمی‌شود.
     """
     with state_lock:
         info = card_threads.get(card_id)
@@ -377,73 +440,19 @@ def card_worker(card_id):
             if not card or not card.get("running"):
                 break
 
-            phone = normalize_phone(card.get("phone", ""))
-            ctype = card.get("type", "send")
-            interval = get_interval_seconds(card)
-            acc_label = get_account_label(phone)
-            dest_label = card.get("dest_title") or str(card.get("dest_id") or "مقصد")
+            should_continue = _execute_single_action(card_id, dict(card))
+            if not should_continue or stop_ev.is_set():
+                break
 
-            try:
-                client = get_client(phone)
-                if ctype == "forward":
-                    src_chat, msg_id = parse_splus_link(card.get("src_link", ""))
-                    if not src_chat or not msg_id:
-                        raise ValueError("لینک پیام منبع نامعتبر است.")
-                    dst_raw = card.get("dest_id")
-                    if not dst_raw:
-                        raise ValueError("مقصد کارت مشخص نیست.")
-                    src_ent = resolve_entity_from_dialogs(client, src_chat)
-                    dst_ent = resolve_entity_from_dialogs(client, dst_raw)
-                    # دقیقاً فقط یک فوروارد در این نوبت
-                    call_maybe_async(client.forward_messages, dst_ent, [msg_id], from_peer=src_ent)
+            with state_lock:
+                latest_cards = get_cards_data()
+                latest_card = next((c for c in latest_cards if c.get("id") == card_id), card)
 
-                    def _ok_fwd(c):
-                        c["total"] = int(c.get("total") or 0) + 1
-                        c["last_ts"] = now_ts()
+            if not latest_card or not latest_card.get("running"):
+                break
 
-                    update_card_state(card_id, _ok_fwd)
-                    add_activity(
-                        f"⇄ فوروارد انجام شد — کارت «{card.get('name') or dest_label}»",
-                        f"حساب: {acc_label} | مقصد: {dest_label} | پیام #{msg_id} از {card.get('src_title') or src_chat} | هر {interval} ثانیه"
-                    )
-
-                elif ctype == "send":
-                    dst_raw = card.get("dest_id")
-                    txt = str(card.get("text") or "")
-                    if not dst_raw or not txt:
-                        raise ValueError("مقصد یا متن پیام خالی است.")
-                    dst_ent = resolve_entity_from_dialogs(client, dst_raw)
-                    # دقیقاً فقط یک ارسال پیام در این نوبت
-                    call_maybe_async(client.send_message, dst_ent, txt)
-
-                    def _ok_snd(c):
-                        c["total"] = int(c.get("total") or 0) + 1
-                        c["last_ts"] = now_ts()
-
-                    update_card_state(card_id, _ok_snd)
-                    short_txt = txt if len(txt) <= 35 else txt[:35] + "…"
-                    add_activity(
-                        f"✉ ارسال پیام انجام شد — کارت «{card.get('name') or dest_label}»",
-                        f"حساب: {acc_label} | مقصد: {dest_label} | متن: «{short_txt}» | هر {interval} ثانیه"
-                    )
-                else:
-                    raise ValueError("نوع کار نامعتبر است.")
-
-            except Exception as e:
-                if is_kicked_error(e):
-                    mark_account_kicked(phone, str(e))
-                    break
-                update_card_state(card_id, lambda c: c.update({
-                    "errors": int(c.get("errors") or 0) + 1,
-                    "last_ts": now_ts(),
-                }))
-                add_activity(
-                    f"⚠ خطا در اجرا — کارت «{card.get('name') or dest_label}»",
-                    f"حساب: {acc_label} | مقصد: {dest_label} | نوع: {'فوروارد' if ctype == 'forward' else 'ارسال پیام'} | خطا: {e}"
-                )
-
-            # انتظار دقیق به اندازه ثانیه تنظیم‌شده قبل از اجرای تک‌پیام بعدی
-            stop_ev.wait(interval)
+            wait_sec = get_interval_seconds(latest_card)
+            stop_ev.wait(wait_sec)
     finally:
         update_card_state(card_id, lambda c: c.update({"running": False}))
         with state_lock:
@@ -465,7 +474,7 @@ def start_card_worker(card_id):
         kind_fa = "فوروارد" if updated.get("type") == "forward" else "ارسال پیام"
         add_activity(
             f"▶ شروع کار — کارت «{updated.get('name') or dest_label}»",
-            f"حساب: {acc_label} | مقصد: {dest_label} | قابلیت: {kind_fa} | سرعت: هر {sec} ثانیه"
+            f"حساب: {acc_label} | مقصد: {dest_label} | قابلیت: {kind_fa} | سرعت: هر {sec:g} ثانیه"
         )
     th.start()
 
@@ -699,7 +708,6 @@ class FonexServerHandler(BaseHTTPRequestHandler):
 
         if path in ("/api/remove_account", "api/remove_account"):
             ph = normalize_phone(data.get("phone", ""))
-            # متوقف و حذف کارت‌های مربوط به این حساب
             cards = get_cards_data()
             for c in cards:
                 if normalize_phone(c.get("phone")) == ph:
@@ -770,7 +778,6 @@ class FonexServerHandler(BaseHTTPRequestHandler):
             src_chat, msg_id = parse_splus_link(src_link)
             src_title = str(data.get("src_title") or "").strip()
 
-            # اگر کارت فوروارد است و لینک داده شده، خودکار مبدا را در اکانت پیدا و تایید کن
             if ctype == "forward" and src_chat and msg_id and ph:
                 try:
                     client = get_client(ph)
@@ -787,7 +794,7 @@ class FonexServerHandler(BaseHTTPRequestHandler):
                     self._json(400, {"ok": False, "error": f"لینک پیام اشتباه است: {e}"})
                     return
 
-            interval_sec = max(1.0, round(float(data.get("interval_sec") or 3.0), 1))
+            interval_sec = max(1.0, round(float(data.get("interval_sec") or 3.0), 2))
             dest_id = data.get("dest_id")
             dest_title = str(data.get("dest_title") or "").strip()
             name = str(data.get("name") or dest_title or "").strip()
@@ -803,8 +810,8 @@ class FonexServerHandler(BaseHTTPRequestHandler):
                         changes.append(f"نام کارت به «{name}»")
                     if str(existing.get("type") or "") != ctype:
                         changes.append(f"قابلیت به «{'فوروارد' if ctype == 'forward' else 'ارسال پیام'}»")
-                    if round(float(existing.get("interval_sec") or 3.0), 1) != interval_sec:
-                        changes.append(f"سرعت به هر {interval_sec} ثانیه")
+                    if round(float(existing.get("interval_sec") or 3.0), 2) != interval_sec:
+                        changes.append(f"سرعت به هر {interval_sec:g} ثانیه")
                     if ctype == "send" and str(existing.get("text") or "") != text_val:
                         changes.append("متن ارسال پیام")
                     if ctype == "forward" and str(existing.get("src_link") or "") != src_link:
@@ -841,7 +848,7 @@ class FonexServerHandler(BaseHTTPRequestHandler):
                     f"تغییر یافت: {change_summary} | حساب: {acc_label} | مقصد: {card_obj['dest_title']}"
                 )
             else:
-                change_summary = f"ثبت اولیه ({kind_fa}، هر {interval_sec} ثانیه)"
+                change_summary = f"ثبت اولیه ({kind_fa}، هر {interval_sec:g} ثانیه)"
                 add_activity(
                     f"➕ کارت جدید ذخیره شد — «{name}»",
                     f"حساب: {acc_label} | مقصد: {card_obj['dest_title']} | {change_summary}"
